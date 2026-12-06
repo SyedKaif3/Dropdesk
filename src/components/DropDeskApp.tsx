@@ -14,7 +14,6 @@ import {
   Hash,
   Image as ImageIcon,
   KeyRound,
-  LockKeyhole,
   PenTool,
   Pilcrow,
   QrCode,
@@ -24,7 +23,6 @@ import {
   ShieldAlert,
   Stamp,
   UploadCloud,
-  Zap,
 } from "lucide-react";
 import { FollowGateShell } from "@/components/FollowGateShell";
 import { checkFileSize } from "@/lib/security";
@@ -97,17 +95,17 @@ const TOOLS: DeskTool[] = [
   },
   {
     id: "pdf-split",
-    name: "Split & Extract PDF",
+    name: "Split & extract PDF",
     category: "PDF",
-    desc: "Extract specific pages or split all pages into a ZIP.",
-    formatTag: "PDF / ZIP",
+    desc: "Extract page ranges or split every page into a ZIP.",
+    formatTag: "PDF, ZIP",
     icon: Scissors,
   },
   {
     id: "pdf-rotate",
-    name: "Rotate & Watermark PDF",
+    name: "Rotate & watermark PDF",
     category: "PDF",
-    desc: "Fix sideways pages and add optional diagonal watermarks.",
+    desc: "Fix sideways pages and add diagonal watermarks.",
     formatTag: "PDF",
     icon: Stamp,
   },
@@ -115,13 +113,13 @@ const TOOLS: DeskTool[] = [
     id: "images-to-pdf",
     name: "Images to PDF",
     category: "PDF",
-    desc: "Pack PNG, JPG, or WebP images into a single PDF.",
-    formatTag: "IMG → PDF",
+    desc: "Pack PNG, JPG, or WebP images into one PDF.",
+    formatTag: "Image to PDF",
     icon: FileImage,
   },
   {
     id: "pdf-sign",
-    name: "Sign & Stamp PDF",
+    name: "Sign & stamp PDF",
     category: "PDF",
     desc: "Draw a signature or place a text stamp on any page.",
     formatTag: "PDF",
@@ -129,79 +127,79 @@ const TOOLS: DeskTool[] = [
   },
   {
     id: "img-compress",
-    name: "Compress & Convert",
+    name: "Compress & convert",
     category: "Images",
-    desc: "Convert PNG, JPG, and WebP with live preview and quality slider.",
-    formatTag: "WebP / JPG / PNG",
+    desc: "Convert PNG, JPG, and WebP with a live preview and quality slider.",
+    formatTag: "WebP, JPG, PNG",
     icon: ImageIcon,
   },
   {
     id: "img-resize",
-    name: "Resize & Crop",
+    name: "Resize & crop",
     category: "Images",
-    desc: "Crop to X banner, square, 16:9, 9:16, or custom px with preview.",
+    desc: "Crop to X banner, square, 16:9, 9:16, or custom dimensions.",
     formatTag: "PNG",
     icon: Crop,
   },
   {
     id: "img-rotate",
-    name: "Rotate & Flip Image",
+    name: "Rotate & flip image",
     category: "Images",
-    desc: "Rotate 90°, 180°, 270° or flip horizontally/vertically live.",
+    desc: "Rotate 90°, 180°, 270° or flip horizontally and vertically.",
     formatTag: "PNG",
     icon: RotateCw,
   },
   {
     id: "exif-strip",
-    name: "EXIF Stripper",
+    name: "EXIF stripper",
     category: "Images",
-    desc: "Remove GPS coordinates and camera info from photos.",
+    desc: "Remove GPS coordinates and camera metadata from photos.",
     formatTag: "Clean JPG",
     icon: EyeOff,
   },
   {
     id: "qr-studio",
-    name: "QR Generator",
+    name: "QR generator",
     category: "Images",
-    desc: "Create direct PNG or SVG QR codes with custom colors.",
-    formatTag: "PNG / SVG",
+    desc: "Create PNG or SVG QR codes with custom colors.",
+    formatTag: "PNG, SVG",
     icon: QrCode,
   },
   {
     id: "word-counter",
-    name: "Word Counter & Case",
+    name: "Word counter & case",
     category: "Text & Data",
-    desc: "Count words, characters, sentences, read time, and change case.",
-    formatTag: "Text",
+    desc: "Count words, characters, sentences, reading time, and switch case.",
+    formatTag: "Plain text",
     icon: Pilcrow,
   },
   {
     id: "markdown-editor",
-    name: "Markdown Editor",
+    name: "Markdown editor",
     category: "Text & Data",
-    desc: "Write Markdown with live preview and export to .md or .html.",
-    formatTag: "MD / HTML",
+    desc: "Write Markdown with live preview and export to MD or HTML.",
+    formatTag: "MD, HTML",
     icon: FileText,
   },
   {
     id: "diff-checker",
-    name: "Diff Checker",
+    name: "Diff checker",
     category: "Text & Data",
-    desc: "Compare two drafts or code snippets line-by-line.",
-    formatTag: "Diff",
+    desc: "Compare two drafts or code snippets line by line.",
+    formatTag: "Text diff",
     icon: GitCompare,
   },
   {
     id: "csv-viewer",
-    name: "CSV Viewer & JSON",
+    name: "CSV viewer & JSON",
     category: "Text & Data",
-    desc: "Inspect CSV files as a clean table and export to JSON.",
-    formatTag: "CSV → JSON",
+    desc: "Inspect CSV files as a table and export to JSON.",
+    formatTag: "CSV to JSON",
     icon: FileSpreadsheet,
   },
   {
     id: "json-format",
-    name: "JSON Formatter",
+    name: "JSON formatter",
     category: "Developer",
     desc: "Format, validate, and minify JSON.",
     formatTag: "JSON",
@@ -209,7 +207,7 @@ const TOOLS: DeskTool[] = [
   },
   {
     id: "jwt-decode",
-    name: "JWT Decoder",
+    name: "JWT decoder",
     category: "Developer",
     desc: "Inspect JWT header and payload locally.",
     formatTag: "JWT",
@@ -219,21 +217,22 @@ const TOOLS: DeskTool[] = [
     id: "hash-b64",
     name: "SHA-256 & Base64",
     category: "Developer",
-    desc: "Generate SHA-256 hashes and encode or decode Base64.",
-    formatTag: "Crypto",
+    desc: "Compute SHA-256 hashes and encode or decode Base64.",
+    formatTag: "Web Crypto",
     icon: Hash,
   },
   {
     id: "pass-gen",
-    name: "Password Generator",
+    name: "Password generator",
     category: "Developer",
-    desc: "Create random passwords using browser crypto.",
+    desc: "Generate random passwords using browser crypto.",
     formatTag: "Offline",
     icon: KeyRound,
   },
 ];
 
-const CATEGORIES: ("All" | ToolCategory)[] = ["All", "PDF", "Images", "Text & Data", "Developer"];
+const CATEGORIES: ToolCategory[] = ["PDF", "Images", "Text & Data", "Developer"];
+const FILTER_TABS: ("All" | ToolCategory)[] = ["All", ...CATEGORIES];
 
 export function DropDeskApp() {
   const [search, setSearch] = useState("");
@@ -325,41 +324,26 @@ export function DropDeskApp() {
               setActiveToolId(null);
               setDroppedFiles([]);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#181410] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#ea580c]"
+            className="inline-flex items-center gap-1.5 rounded-md bg-black px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#ea580c]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>All Tools</span>
+            <span>Back to index</span>
           </button>
         ) : null
       }
     >
-      <div className="mx-auto max-w-6xl px-4 py-9 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {!activeTool ? (
           <>
-            {/* Hero + Dropzone */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.25fr_1fr] lg:items-center">
-              <div>
-                <h1 className="text-3xl font-extrabold tracking-tight text-[#181410] sm:text-5xl sm:leading-[1.08]">
-                  Fast file, study &amp; dev tools in your browser.
+            {/* Editorial Hero + Signature Drop Box */}
+            <div className="grid grid-cols-1 gap-8 border-b border-[#e5dec9] pb-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+              <div className="max-w-xl">
+                <h1 className="text-4xl font-extrabold tracking-tight text-black sm:text-5xl sm:leading-[1.06]">
+                  Tools that run in your tab.
                 </h1>
-                <p className="mt-3.5 max-w-xl text-base leading-relaxed text-[#5c5248]">
-                  Merge, rotate, or sign PDFs, edit images with live previews, count essay words, compare drafts, inspect CSVs, and format JSON without signing in.
+                <p className="mt-4 text-base leading-relaxed text-[#5c5248]">
+                  Edit PDFs, compress or crop images, strip photo metadata, count essay words, compare drafts, and inspect CSV or JSON files locally without creating an account.
                 </p>
-
-                <div className="mt-5 grid grid-cols-3 gap-3 max-w-md">
-                  <div className="rounded-lg border border-[#e6ddd0] bg-white px-3.5 py-2.5">
-                    <p className="text-lg font-extrabold text-[#d97706]">{TOOLS.length}</p>
-                    <p className="text-xs font-medium text-[#5c5248]">Browser Tools</p>
-                  </div>
-                  <div className="rounded-lg border border-[#e6ddd0] bg-white px-3.5 py-2.5">
-                    <p className="text-lg font-extrabold text-[#181410]">0</p>
-                    <p className="text-xs font-medium text-[#5c5248]">Server Uploads</p>
-                  </div>
-                  <div className="rounded-lg border border-[#e6ddd0] bg-white px-3.5 py-2.5">
-                    <p className="text-lg font-extrabold text-[#ea580c]">Free</p>
-                    <p className="text-xs font-medium text-[#5c5248]">No Sign-up</p>
-                  </div>
-                </div>
               </div>
 
               <label
@@ -373,18 +357,18 @@ export function DropDeskApp() {
                   setIsDragging(false);
                   handleUniversalDrop(e.dataTransfer.files);
                 }}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors ${
                   isDragging
-                    ? "border-[#ea580c] bg-[#ea580c]/5"
-                    : "border-[#e6ddd0] bg-white hover:border-[#ea580c]"
+                    ? "border-[#ea580c] bg-amber-50"
+                    : "border-[#d97706]/60 bg-[#faf7f0] hover:border-[#ea580c]"
                 }`}
               >
                 <UploadCloud className="h-8 w-8 text-[#ea580c]" />
-                <p className="mt-3 text-sm font-bold text-[#181410]">
-                  Drop a PDF, image, or CSV here
+                <p className="mt-3 text-base font-bold text-black">
+                  Drop a PDF, image, or CSV
                 </p>
-                <p className="mt-1 text-xs text-[#5c5248]">
-                  Opens the matching tool automatically (max 50 MB)
+                <p className="mt-1 text-sm text-[#5c5248]">
+                  Opens the matching tool right away (up to 50 MB)
                 </p>
                 {dropError && <p className="mt-2 text-xs font-semibold text-[#dc2626]">{dropError}</p>}
                 <input
@@ -398,19 +382,19 @@ export function DropDeskApp() {
             </div>
 
             {/* Category Tabs & Search */}
-            <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap gap-2">
-                {CATEGORIES.map((cat) => {
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap gap-1.5">
+                {FILTER_TABS.map((cat) => {
                   const active = category === cat;
                   return (
                     <button
                       key={cat}
                       type="button"
                       onClick={() => setCategory(cat)}
-                      className={`rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                      className={`rounded-md border px-3.5 py-2 text-sm font-semibold transition-colors ${
                         active
-                          ? "border-[#181410] bg-[#181410] text-white"
-                          : "border-[#e6ddd0] bg-white text-[#5c5248] hover:border-[#ea580c] hover:text-[#181410]"
+                          ? "border-[#ea580c] bg-[#ea580c] text-white"
+                          : "border-[#e5dec9] bg-white text-[#5c5248] hover:border-[#d97706] hover:text-black"
                       }`}
                     >
                       {cat}
@@ -425,83 +409,87 @@ export function DropDeskApp() {
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search 18 tools..."
-                  className="w-full rounded-lg border border-[#e6ddd0] bg-white py-2.5 pl-10 pr-3 text-sm text-[#181410] placeholder-[#5c5248] focus:border-[#ea580c] focus:outline-none"
+                  placeholder="Find a tool..."
+                  className="w-full rounded-md border border-[#e5dec9] bg-white py-2 pl-10 pr-3 text-sm text-black placeholder-[#5c5248] focus:border-[#ea580c] focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* 3-Column Tool Cards */}
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((tool) => {
-                const Icon = tool.icon;
+            {/* Grouped Hairline Tool Index (Distinct from identical SaaS card grids) */}
+            <div className="mt-8 space-y-10">
+              {CATEGORIES.filter((cat) => category === "All" || category === cat).map((cat) => {
+                const items = filtered.filter((t) => t.category === cat);
+                if (!items.length) return null;
                 return (
-                  <button
-                    key={tool.id}
-                    type="button"
-                    onClick={() => {
-                      setDroppedFiles([]);
-                      setActiveToolId(tool.id);
-                    }}
-                    className="kit-card flex flex-col p-5 text-left"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#d97706]/30 bg-amber-50 text-[#b45309]">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="rounded border border-[#e6ddd0] bg-[#faf7f0] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#5c5248]">
-                        {tool.category}
+                  <section key={cat}>
+                    <div className="flex items-baseline justify-between border-b-2 border-[#d97706] pb-2">
+                      <h2 className="text-xl font-extrabold tracking-tight text-black">
+                        {cat}
+                      </h2>
+                      <span className="text-xs font-semibold text-[#5c5248]">
+                        {items.length} {items.length === 1 ? "tool" : "tools"}
                       </span>
                     </div>
 
-                    <h2 className="mt-4 text-base font-bold text-[#181410]">{tool.name}</h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#5c5248]">{tool.desc}</p>
-
-                    <div className="mt-auto pt-4 flex items-center justify-between border-t border-[#e6ddd0]/70 text-xs font-semibold">
-                      <span className="text-[#5c5248]">{tool.formatTag}</span>
-                      <span className="text-[#ea580c]">Open &rarr;</span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
+                      {items.map((tool) => {
+                        const Icon = tool.icon;
+                        return (
+                          <button
+                            key={tool.id}
+                            type="button"
+                            onClick={() => {
+                              setDroppedFiles([]);
+                              setActiveToolId(tool.id);
+                            }}
+                            className="tool-row group flex items-start gap-4 px-2 py-4 text-left"
+                          >
+                            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#d97706] group-hover:text-[#ea580c]" />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span className="text-base font-bold text-black group-hover:text-[#ea580c]">
+                                  {tool.name}
+                                </span>
+                                <span className="shrink-0 text-xs font-medium text-[#5c5248]">
+                                  {tool.formatTag}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-sm leading-relaxed text-[#5c5248]">
+                                {tool.desc}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
-                  </button>
+                  </section>
                 );
               })}
-            </div>
 
-            {/* Structured Info Band */}
-            <section className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="rounded-xl border border-[#e6ddd0] bg-white p-5">
-                <div className="flex items-center gap-2.5 text-sm font-bold text-[#181410]">
-                  <LockKeyhole className="h-4 w-4 text-[#059669]" />
-                  <span>Private by Default</span>
+              {filtered.length === 0 && (
+                <div className="rounded-lg border border-[#e5dec9] bg-[#faf7f0] p-8 text-center">
+                  <p className="text-sm font-semibold text-black">
+                    No tools matched &ldquo;{search}&rdquo;.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setCategory("All");
+                    }}
+                    className="mt-3 rounded-md bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#c2410c]"
+                  >
+                    Show all tools
+                  </button>
                 </div>
-                <p className="mt-2 text-sm leading-relaxed text-[#5c5248]">
-                  PDFs, photos, and tokens stay in your browser memory. Nothing is uploaded to external storage.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#e6ddd0] bg-white p-5">
-                <div className="flex items-center gap-2.5 text-sm font-bold text-[#181410]">
-                  <Zap className="h-4 w-4 text-[#ea580c]" />
-                  <span>Built for Students &amp; Devs</span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-[#5c5248]">
-                  Handle lecture PDFs, essay word counts, CSV lab data, image resizing, and JWT checks in one tab.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#e6ddd0] bg-white p-5">
-                <div className="flex items-center gap-2.5 text-sm font-bold text-[#181410]">
-                  <FileText className="h-4 w-4 text-[#181410]" />
-                  <span>No Account Walls</span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-[#5c5248]">
-                  No Google sign-in prompts, daily credit counters, or forced watermarks on exported files.
-                </p>
-              </div>
-            </section>
+              )}
+            </div>
           </>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
-            <aside className="hidden lg:block rounded-xl border border-[#e6ddd0] bg-white p-3.5 h-fit">
-              <p className="px-2 pb-2 text-xs font-bold uppercase tracking-wider text-[#5c5248]">
-                All Tools
+            <aside className="hidden lg:block rounded-lg border border-[#e5dec9] bg-[#faf7f0] p-3 h-fit">
+              <p className="px-2 pb-2 text-xs font-bold text-[#5c5248]">
+                Switch tool
               </p>
               <div className="space-y-1">
                 {TOOLS.map((t) => {
@@ -515,10 +503,10 @@ export function DropDeskApp() {
                         setDroppedFiles([]);
                         setActiveToolId(t.id);
                       }}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                      className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
                         active
                           ? "bg-[#ea580c] text-white"
-                          : "text-[#5c5248] hover:bg-[#faf7f0] hover:text-[#181410]"
+                          : "text-[#5c5248] hover:bg-white hover:text-black"
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
@@ -529,7 +517,7 @@ export function DropDeskApp() {
               </div>
             </aside>
 
-            <section className="rounded-xl border border-[#e6ddd0] bg-white p-6">
+            <section className="rounded-lg border border-[#e5dec9] bg-white p-6">
               {/* Mobile tool switcher */}
               <div className="mb-4 lg:hidden">
                 <select
@@ -538,7 +526,7 @@ export function DropDeskApp() {
                     setDroppedFiles([]);
                     setActiveToolId(e.target.value as ToolId);
                   }}
-                  className="w-full rounded-lg border border-[#e6ddd0] bg-[#faf7f0] px-3 py-2.5 text-sm font-semibold text-[#181410]"
+                  className="w-full rounded-md border border-[#e5dec9] bg-[#faf7f0] px-3 py-2.5 text-sm font-semibold text-black"
                 >
                   {TOOLS.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -548,18 +536,13 @@ export function DropDeskApp() {
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6ddd0] pb-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#e6ddd0] bg-[#faf7f0] text-[#ea580c]">
-                    <FileText className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <h1 className="text-xl font-bold text-[#181410]">{activeTool.name}</h1>
-                    <p className="text-sm text-[#5c5248]">{activeTool.desc}</p>
-                  </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5dec9] pb-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-tight text-black">{activeTool.name}</h1>
+                  <p className="mt-1 text-sm text-[#5c5248]">{activeTool.desc}</p>
                 </div>
-                <span className="rounded border border-[#059669]/30 bg-[#059669]/10 px-2.5 py-1 text-xs font-semibold text-[#059669]">
-                  Local only
+                <span className="rounded border border-[#d97706]/30 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-[#b45309]">
+                  Runs in browser
                 </span>
               </div>
 

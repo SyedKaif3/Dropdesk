@@ -2,11 +2,11 @@
 
 :root {
   color-scheme: light;
-  --bg: #faf7f0;
-  --surface: #ffffff;
-  --ink: #181410;
-  --muted: #5c5248;
-  --line: #e6ddd0;
+  --bg: #ffffff;
+  --surface: #f8f5ee;
+  --ink: #000000;
+  --muted: #524b42;
+  --line: #e5dec9;
   --amber: #d97706;
   --orange: #ea580c;
   --emerald: #059669;
@@ -14,11 +14,11 @@
 
 html.dark {
   color-scheme: dark;
-  --bg: #14110e;
-  --surface: #1c1713;
-  --ink: #f5efe6;
-  --muted: #a39788;
-  --line: #332b23;
+  --bg: #12100e;
+  --surface: #1b1815;
+  --ink: #ffffff;
+  --muted: #a89f94;
+  --line: #332d26;
 }
 
 html {
@@ -28,7 +28,6 @@ html {
 body {
   background-color: var(--bg);
   color: var(--ink);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -41,53 +40,39 @@ body:not(.gate-unlocked) > div > footer {
   pointer-events: none;
 }
 
-/* Crisp White + Dark Yellow / Orange Card */
-.kit-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+/* Hairline tool index row */
+.tool-row {
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.12s ease;
 }
 
-.kit-card:hover {
-  border-color: #d97706;
-  box-shadow: 0 10px 24px -12px rgba(234, 88, 12, 0.25);
-  transform: translateY(-1px);
+.tool-row:hover {
+  background-color: var(--surface);
 }
 
-dialog::backdrop {
-  background: rgba(24, 20, 16, 0.55);
-  backdrop-filter: blur(4px);
-}
-
-/* Dark mode overrides for shared utility tokens */
+/* Dark mode overrides */
 html.dark .bg-white,
 html.dark .bg-white\/95 {
-  background-color: #1c1713 !important;
+  background-color: #1b1815 !important;
 }
 
 html.dark .bg-\[\#faf7f0\] {
-  background-color: #14110e !important;
+  background-color: #12100e !important;
 }
 
-html.dark .text-\[\#181410\] {
-  color: #f5efe6 !important;
+html.dark .text-\[\#181410\],
+html.dark .text-black {
+  color: #ffffff !important;
 }
 
 html.dark .text-\[\#5c5248\] {
-  color: #a39788 !important;
+  color: #a89f94 !important;
 }
 
 html.dark .border-\[\#e6ddd0\],
-html.dark .border-\[\#e6ddd0\]\/70,
+html.dark .border-\[\#e5dec9\],
 html.dark .divide-\[\#e6ddd0\] > :not(:last-child) {
-  border-color: #332b23 !important;
-}
-
-html.dark dialog {
-  background-color: #1c1713 !important;
-  color: #f5efe6 !important;
-  border-color: #332b23 !important;
+  border-color: #332d26 !important;
 }
 
 html.dark .bg-emerald-50 {
@@ -103,5 +88,5 @@ html.dark .bg-amber-50 {
 }
 
 html.dark .bg-\[\#e2e8f0\] {
-  background-color: #332b23 !important;
+  background-color: #332d26 !important;
 }
