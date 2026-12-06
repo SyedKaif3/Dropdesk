@@ -234,3 +234,147 @@ export function PasswordGenTool() {
     </div>
   );
 }
+
+/* 5. Parameterized Developer Utility Suite (11 Dev tools) */
+const HTTP_CODES = [
+  ["200", "OK — Request succeeded"],
+  ["201", "Created — New resource created"],
+  ["204", "No Content — Success, empty body"],
+  ["301", "Moved Permanently — Permanent redirect"],
+  ["304", "Not Modified — Cached version valid"],
+  ["400", "Bad Request — Invalid syntax or payload"],
+  ["401", "Unauthorized — Authentication required"],
+  ["403", "Forbidden — Insufficient permissions"],
+  ["404", "Not Found — Resource does not exist"],
+  ["429", "Too Many Requests — Rate limited"],
+  ["500", "Internal Server Error — Server failure"],
+  ["502", "Bad Gateway — Invalid upstream response"],
+  ["503", "Service Unavailable — Server overloaded"],
+];
+
+export function DevUtilitySuite({ toolId }: { toolId: string }) {
+  const [input, setInput] = useState(
+    toolId === "url-encode"
+      ? "https://dropdesk.pages.dev/?q=pdf merge&tab=tools"
+      : toolId === "regex-tester"
+      ? "Order #1024 shipped to user@example.com on 2026-12-06"
+      : toolId === "unix-time"
+      ? "1796550000"
+      : toolId === "cron-helper"
+      ? "*/15 * * * *"
+      : toolId === "color-convert"
+      ? "#ea580c"
+      : toolId === "ip-subnet"
+      ? "192.168.1.0/24"
+      : toolId === "env-parser"
+      ? "NEXT_PUBLIC_APP=DropDesk\nPORT=3000"
+      : "body { color: #181410; /* main text */ margin: 0px; }"
+  );
+  const [pattern, setPattern] = useState("[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}");
+  const [uuids, setUuids] = useState<string[]>([
+    "550e8400-e29b-41d4-a716-446655440000",
+    "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+  ]);
+
+  const output = (() => {
+    try {
+      switch (toolId) {
+        case "url-encode":
+          return `Encoded:\n${encodeURIComponent(input)}\n\nDecoded:\n${decodeURIComponent(input)}`;
+        case "html-entities":
+          return input.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        case "regex-tester": {
+          const rx = new RegExp(pattern, "gi");
+          const matches = input.match(rx) ?? [];
+          return matches.length ? `Matches (${matches.length}):\n${matches.join("\n")}` : "No matches found.";
+        }
+        case "unix-time": {
+          const n = Number(input.trim());
+          if (isNaN(n)) return "Enter a Unix timestamp in seconds.";
+          const d = new Date(n * 1000);
+          return `UTC: ${d.toUTCString()}\nISO: ${d.toISOString()}\nLocal: ${d.toLocaleString()}`;
+        }
+        case "cron-helper": {
+          const parts = input.trim().split(/\s+/);
+          if (parts.length !== 5) return "Enter a 5-field cron (min hour day month weekday).";
+          return `Minute: ${parts[0]}\nHour: ${parts[1]}\nDay of Month: ${parts[2]}\nMonth: ${parts[3]}\nDay of Week: ${parts[4]}`;
+        }
+        case "http-status": {
+          const q = input.trim().toLowerCase();
+          return HTTP_CODES.filter(([c, d]) => !q || c.includes(q) || d.toLowerCase().includes(q)).map(([c, d]) => `${c} — ${d}`).join("\n");
+        }
+        case "css-minify":
+          return input.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,])\s*/g, "$1").trim();
+        case "color-convert": {
+          const hex = input.trim().replace(/^#/, "");
+          if (hex.length !== 6) return "Enter a 6-digit hex color like #ea580c";
+          const r = parseInt(hex.slice(0, 2), 16);
+          const g = parseInt(hex.slice(2, 4), 16);
+          const b = parseInt(hex.slice(4, 6), 16);
+          return `HEX: #${hex.toUpperCase()}\nRGB: rgb(${r}, ${g}, ${b})`;
+        }
+        case "ip-subnet": {
+          const [ip, maskStr] = input.trim().split("/");
+          const mask = Number(maskStr);
+          if (!ip || isNaN(mask) || mask < 0 || mask > 32) return "Enter CIDR like 192.168.1.0/24";
+          const hosts = mask >= 31 ? (mask === 32 ? 1 : 2) : Math.pow(2, 32 - mask) - 2;
+          return `IP: ${ip}\nPrefix: /${mask}\nUsable Hosts: ${hosts.toLocaleString()}`;
+        }
+        case "env-parser": {
+          const obj: Record<string, string> = {};
+          input.split(/\r?\n/).forEach((l) => {
+            const idx = l.indexOf("=");
+            if (idx > 0 && !l.trim().startsWith("#")) obj[l.slice(0, idx).trim()] = l.slice(idx + 1).trim();
+          });
+          return JSON.stringify(obj, null, 2);
+        }
+        default:
+          return input;
+      }
+    } catch (e) {
+      return `Error: ${e instanceof Error ? e.message : "Invalid input"}`;
+    }
+  })();
+
+  if (toolId === "uuid-gen") {
+    return (
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={() => setUuids(Array.from({ length: 5 }, () => crypto.randomUUID()))}
+          className="rounded-md bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white"
+        >
+          Generate 5 UUIDs
+        </button>
+        <div className="space-y-2">
+          {uuids.map((u) => (
+            <div key={u} className="flex items-center justify-between rounded-md border border-[#e6ddd0] bg-[#faf7f0] px-3 py-2 font-mono text-xs">
+              <span>{u}</span>
+              <CopyBtn value={u} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {toolId === "regex-tester" && (
+        <input type="text" value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder="Regex pattern" className="w-full rounded-md border border-[#e6ddd0] bg-white px-3 py-2 font-mono text-xs" />
+      )}
+      <textarea
+        rows={4}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        placeholder={toolId === "http-status" ? "Filter status code (e.g. 404 or rate)..." : "Input..."}
+        className="w-full rounded-md border border-[#e6ddd0] bg-[#faf7f0] p-3 font-mono text-xs"
+      />
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold text-[#5c5248]">Output</span>
+        <CopyBtn value={output} />
+      </div>
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-[#e6ddd0] bg-[#faf7f0] p-3 font-mono text-xs text-[#181410]">{output}</pre>
+    </div>
+  );
+}

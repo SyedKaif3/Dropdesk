@@ -2,11 +2,12 @@
 
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --surface: #f8f5ee;
+  --bg: #fbf9f4;
+  --surface: #ffffff;
+  --inset: #f4efe4;
   --ink: #000000;
-  --muted: #524b42;
-  --line: #e5dec9;
+  --muted: #433d35;
+  --line: #ded6c6;
   --amber: #d97706;
   --orange: #ea580c;
   --emerald: #059669;
@@ -14,41 +15,55 @@
 
 html.dark {
   color-scheme: dark;
-  --bg: #12100e;
-  --surface: #1b1815;
+  --bg: #0d0c0a;
+  --surface: #161411;
+  --inset: #1f1b17;
   --ink: #ffffff;
-  --muted: #a89f94;
-  --line: #332d26;
+  --muted: #b5aca0;
+  --line: #2e2922;
 }
 
 html {
   scroll-behavior: smooth;
 }
 
+/* Sharp architectural dot-grid texture in both Light and Dark modes */
 body {
   background-color: var(--bg);
+  background-image: radial-gradient(rgba(180, 83, 9, 0.09) 1px, transparent 1px);
+  background-size: 20px 20px;
   color: var(--ink);
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-/* Hairline tool index row */
-.tool-row {
-  border-bottom: 1px solid var(--line);
-  transition: background-color 0.12s ease;
+html.dark body {
+  background-color: var(--bg);
+  background-image: radial-gradient(rgba(245, 158, 11, 0.085) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-.tool-row:hover {
-  background-color: var(--surface);
+/* Sharp editorial tool cell */
+.tool-cell {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
-/* Dark mode overrides */
+.tool-cell:hover {
+  border-color: var(--orange);
+  background: var(--inset);
+}
+
+/* Dark mode overrides for shared tokens */
 html.dark .bg-white,
 html.dark .bg-white\/95 {
-  background-color: #1b1815 !important;
+  background-color: #161411 !important;
 }
 
-html.dark .bg-\[\#faf7f0\] {
-  background-color: #12100e !important;
+html.dark .bg-\[\#faf7f0\],
+html.dark .bg-\[\#f8f5ee\] {
+  background-color: #1f1b17 !important;
 }
 
 html.dark .text-\[\#181410\],
@@ -56,14 +71,16 @@ html.dark .text-black {
   color: #ffffff !important;
 }
 
-html.dark .text-\[\#5c5248\] {
-  color: #a89f94 !important;
+html.dark .text-\[\#5c5248\],
+html.dark .text-\[\#433d35\] {
+  color: #b5aca0 !important;
 }
 
 html.dark .border-\[\#e6ddd0\],
 html.dark .border-\[\#e5dec9\],
+html.dark .border-\[\#ded6c6\],
 html.dark .divide-\[\#e6ddd0\] > :not(:last-child) {
-  border-color: #332d26 !important;
+  border-color: #2e2922 !important;
 }
 
 html.dark .bg-emerald-50 {
@@ -79,5 +96,5 @@ html.dark .bg-amber-50 {
 }
 
 html.dark .bg-\[\#e2e8f0\] {
-  background-color: #332d26 !important;
+  background-color: #2e2922 !important;
 }

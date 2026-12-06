@@ -1,287 +1,131 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import {
-  ArrowLeft,
-  Braces,
-  Crop,
-  EyeOff,
-  FileImage,
-  FilePlus2,
-  FileSpreadsheet,
-  FileText,
-  GitCompare,
-  Hash,
-  Image as ImageIcon,
-  KeyRound,
-  PenTool,
-  Pilcrow,
-  QrCode,
-  RotateCw,
-  Scissors,
-  Search,
-  ShieldAlert,
-  Stamp,
-  UploadCloud,
-} from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Search, Star, UploadCloud } from "lucide-react";
 import { FollowGateShell } from "@/components/FollowGateShell";
 import { checkFileSize } from "@/lib/security";
+import { TOOL_CATALOG, TOOL_CATEGORIES, ToolCategory } from "@/data/toolCatalog";
 import {
   ImagesToPdfTool,
   PdfCompressTool,
   PdfMergeTool,
+  PdfMetadataTool,
+  PdfPageNumbersTool,
+  PdfRemovePagesTool,
   PdfRotateWatermarkTool,
   PdfSignTool,
   PdfSplitTool,
   TextToPdfTool,
 } from "@/components/tools/PdfTools";
 import {
+  AspectRatioCalcTool,
+  CssGradientTool,
   ExifStripperTool,
+  FaviconPackTool,
   ImageBlurTool,
+  ImageColorPickerTool,
   ImageCompressTool,
+  ImageFiltersTool,
   ImageResizeTool,
   ImageRotateFlipTool,
+  MemeMakerTool,
+  PlaceholderGenTool,
   QrStudioTool,
+  SvgToPngTool,
 } from "@/components/tools/ImageTools";
 import {
   CsvViewerTool,
+  DataUtilitySuite,
   DiffCheckerTool,
   MarkdownTool,
+  TextUtilitySuite,
   WordCounterTool,
 } from "@/components/tools/TextDataTools";
 import {
+  DevUtilitySuite,
   HashBase64Tool,
   JsonTool,
   JwtTool,
   PasswordGenTool,
 } from "@/components/tools/DevTools";
+import {
+  BaseConverterTool,
+  DateDiffTool,
+  DiscountTaxTool,
+  EmailSigTool,
+  EmiCalcTool,
+  GpaCalcTool,
+  HabitStreakTool,
+  HashtagCleanerTool,
+  InvoicePdfTool,
+  MarginMarkupTool,
+  PercentageCalcTool,
+  PomodoroTool,
+  RandomPickerTool,
+  ReadingPlannerTool,
+  SciCalcTool,
+  SocialCounterTool,
+  StudyChecklistTool,
+  TimezoneTool,
+  TipSplitTool,
+  TypingTestTool,
+  UnitConverterTool,
+  UtmBuilderTool,
+} from "@/components/tools/StudentBusinessTools";
 
-type ToolCategory = "PDF" | "Images" | "Text & Data" | "Developer";
-
-type ToolId =
-  | "pdf-merge"
-  | "pdf-split"
-  | "pdf-compress"
-  | "pdf-rotate"
-  | "images-to-pdf"
-  | "text-to-pdf"
-  | "pdf-sign"
-  | "img-compress"
-  | "img-resize"
-  | "img-rotate"
-  | "img-blur"
-  | "exif-strip"
-  | "qr-studio"
-  | "word-counter"
-  | "markdown-editor"
-  | "diff-checker"
-  | "csv-viewer"
-  | "json-format"
-  | "jwt-decode"
-  | "hash-b64"
-  | "pass-gen";
-
-interface DeskTool {
-  id: ToolId;
-  name: string;
-  category: ToolCategory;
-  desc: string;
-  formatTag: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-const TOOLS: DeskTool[] = [
-  {
-    id: "pdf-merge",
-    name: "Merge PDFs",
-    category: "PDF",
-    desc: "Combine multiple PDFs in custom order.",
-    formatTag: "PDF",
-    icon: FilePlus2,
-  },
-  {
-    id: "pdf-split",
-    name: "Split & extract PDF",
-    category: "PDF",
-    desc: "Extract page ranges or split every page into a ZIP.",
-    formatTag: "PDF, ZIP",
-    icon: Scissors,
-  },
-  {
-    id: "pdf-compress",
-    name: "Compress & clean PDF",
-    category: "PDF",
-    desc: "Optimize PDF streams and strip editor metadata.",
-    formatTag: "PDF",
-    icon: FileText,
-  },
-  {
-    id: "pdf-rotate",
-    name: "Rotate & watermark PDF",
-    category: "PDF",
-    desc: "Fix sideways pages and add diagonal watermarks.",
-    formatTag: "PDF",
-    icon: Stamp,
-  },
-  {
-    id: "images-to-pdf",
-    name: "Images to PDF",
-    category: "PDF",
-    desc: "Pack PNG, JPG, or WebP images into one PDF.",
-    formatTag: "Image to PDF",
-    icon: FileImage,
-  },
-  {
-    id: "text-to-pdf",
-    name: "Notes to PDF",
-    category: "PDF",
-    desc: "Turn plain text or essays into a clean A4 PDF.",
-    formatTag: "Text to PDF",
-    icon: FileText,
-  },
-  {
-    id: "pdf-sign",
-    name: "Sign & stamp PDF",
-    category: "PDF",
-    desc: "Draw a signature or place a text stamp on any page.",
-    formatTag: "PDF",
-    icon: PenTool,
-  },
-  {
-    id: "img-compress",
-    name: "Compress & convert",
-    category: "Images",
-    desc: "Convert PNG, JPG, and WebP with a live preview and quality slider.",
-    formatTag: "WebP, JPG, PNG",
-    icon: ImageIcon,
-  },
-  {
-    id: "img-resize",
-    name: "Resize & crop",
-    category: "Images",
-    desc: "Crop to X banner, square, 16:9, 9:16, or custom dimensions.",
-    formatTag: "PNG",
-    icon: Crop,
-  },
-  {
-    id: "img-rotate",
-    name: "Rotate & flip image",
-    category: "Images",
-    desc: "Rotate 90°, 180°, 270° or flip horizontally and vertically.",
-    formatTag: "PNG",
-    icon: RotateCw,
-  },
-  {
-    id: "img-blur",
-    name: "Blur & redact screenshot",
-    category: "Images",
-    desc: "Drag boxes over emails, numbers, or faces to blur or blackout.",
-    formatTag: "PNG",
-    icon: EyeOff,
-  },
-  {
-    id: "exif-strip",
-    name: "EXIF stripper",
-    category: "Images",
-    desc: "Remove GPS coordinates and camera metadata from photos.",
-    formatTag: "Clean JPG",
-    icon: EyeOff,
-  },
-  {
-    id: "qr-studio",
-    name: "QR generator",
-    category: "Images",
-    desc: "Create PNG or SVG QR codes with custom colors.",
-    formatTag: "PNG, SVG",
-    icon: QrCode,
-  },
-  {
-    id: "word-counter",
-    name: "Word counter & case",
-    category: "Text & Data",
-    desc: "Count words, characters, sentences, reading time, and switch case.",
-    formatTag: "Plain text",
-    icon: Pilcrow,
-  },
-  {
-    id: "markdown-editor",
-    name: "Markdown editor",
-    category: "Text & Data",
-    desc: "Write Markdown with live preview and export to MD or HTML.",
-    formatTag: "MD, HTML",
-    icon: FileText,
-  },
-  {
-    id: "diff-checker",
-    name: "Diff checker",
-    category: "Text & Data",
-    desc: "Compare two drafts or code snippets line by line.",
-    formatTag: "Text diff",
-    icon: GitCompare,
-  },
-  {
-    id: "csv-viewer",
-    name: "CSV viewer & JSON",
-    category: "Text & Data",
-    desc: "Inspect CSV files as a table and export to JSON.",
-    formatTag: "CSV to JSON",
-    icon: FileSpreadsheet,
-  },
-  {
-    id: "json-format",
-    name: "JSON formatter",
-    category: "Developer",
-    desc: "Format, validate, and minify JSON.",
-    formatTag: "JSON",
-    icon: Braces,
-  },
-  {
-    id: "jwt-decode",
-    name: "JWT decoder",
-    category: "Developer",
-    desc: "Inspect JWT header and payload locally.",
-    formatTag: "JWT",
-    icon: ShieldAlert,
-  },
-  {
-    id: "hash-b64",
-    name: "SHA-256 & Base64",
-    category: "Developer",
-    desc: "Compute SHA-256 hashes and encode or decode Base64.",
-    formatTag: "Web Crypto",
-    icon: Hash,
-  },
-  {
-    id: "pass-gen",
-    name: "Password generator",
-    category: "Developer",
-    desc: "Generate random passwords using browser crypto.",
-    formatTag: "Offline",
-    icon: KeyRound,
-  },
-];
-
-const CATEGORIES: ToolCategory[] = ["PDF", "Images", "Text & Data", "Developer"];
-const FILTER_TABS: ("All" | ToolCategory)[] = ["All", ...CATEGORIES];
+const FILTER_TABS: ("All" | ToolCategory)[] = ["All", ...TOOL_CATEGORIES];
 
 export function DropDeskApp() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<"All" | ToolCategory>("All");
-  const [activeToolId, setActiveToolId] = useState<ToolId | null>(null);
+  const [activeToolId, setActiveToolId] = useState<string | null>(null);
   const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
   const [dropError, setDropError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [recents, setRecents] = useState<string[]>([]);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === "/" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA" &&
+        !activeToolId
+      ) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeToolId]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return TOOLS.filter((t) => {
+    return TOOL_CATALOG.filter((t) => {
       if (category !== "All" && t.category !== category) return false;
       if (!q) return true;
       return `${t.name} ${t.category} ${t.desc} ${t.formatTag}`.toLowerCase().includes(q);
     });
   }, [search, category]);
 
-  const activeTool = TOOLS.find((t) => t.id === activeToolId) ?? null;
+  const activeTool = TOOL_CATALOG.find((t) => t.id === activeToolId) ?? null;
+
+  function openTool(id: string) {
+    const nextTool = TOOL_CATALOG.find((t) => t.id === id);
+    if (activeTool && nextTool && activeTool.category !== nextTool.category) {
+      setDroppedFiles([]);
+    }
+    setActiveToolId(id);
+    setRecents((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, 6));
+  }
+
+  function toggleFav(id: string, e: React.MouseEvent) {
+    e.stopPropagation();
+    setFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev]));
+  }
 
   function handleUniversalDrop(files: FileList | null) {
     if (!files || !files.length) return;
@@ -295,68 +139,131 @@ export function DropDeskApp() {
     setDroppedFiles(list);
     const first = list[0];
     if (first.type === "application/pdf" || first.name.toLowerCase().endsWith(".pdf")) {
-      setActiveToolId(list.length > 1 ? "pdf-merge" : "pdf-split");
+      openTool(list.length > 1 ? "pdf-merge" : "pdf-split");
     } else if (first.type.startsWith("image/")) {
-      setActiveToolId(list.length > 1 ? "images-to-pdf" : "img-compress");
+      openTool(list.length > 1 ? "images-to-pdf" : "img-compress");
     } else if (first.name.toLowerCase().endsWith(".csv") || first.type === "text/csv") {
-      setActiveToolId("csv-viewer");
+      openTool("csv-viewer");
     }
   }
 
-  function selectTool(nextId: ToolId) {
-    const nextTool = TOOLS.find((t) => t.id === nextId);
-    if (activeTool && nextTool && activeTool.category !== nextTool.category) {
-      setDroppedFiles([]);
-    }
-    setActiveToolId(nextId);
-  }
-
-  function renderToolBody(id: ToolId) {
+  function renderToolBody(id: string) {
     switch (id) {
-      case "pdf-merge":
-        return <PdfMergeTool initialFiles={droppedFiles} />;
-      case "pdf-split":
-        return <PdfSplitTool initialFiles={droppedFiles} />;
-      case "pdf-compress":
-        return <PdfCompressTool initialFiles={droppedFiles} />;
-      case "pdf-rotate":
-        return <PdfRotateWatermarkTool initialFiles={droppedFiles} />;
-      case "images-to-pdf":
-        return <ImagesToPdfTool initialFiles={droppedFiles} />;
-      case "text-to-pdf":
-        return <TextToPdfTool />;
-      case "pdf-sign":
-        return <PdfSignTool initialFiles={droppedFiles} />;
-      case "img-compress":
-        return <ImageCompressTool initialFiles={droppedFiles} />;
-      case "img-resize":
-        return <ImageResizeTool initialFiles={droppedFiles} />;
-      case "img-rotate":
-        return <ImageRotateFlipTool initialFiles={droppedFiles} />;
-      case "img-blur":
-        return <ImageBlurTool initialFiles={droppedFiles} />;
-      case "exif-strip":
-        return <ExifStripperTool initialFiles={droppedFiles} />;
-      case "qr-studio":
-        return <QrStudioTool />;
-      case "word-counter":
-        return <WordCounterTool />;
-      case "markdown-editor":
-        return <MarkdownTool />;
-      case "diff-checker":
-        return <DiffCheckerTool />;
-      case "csv-viewer":
-        return <CsvViewerTool initialFiles={droppedFiles} />;
-      case "json-format":
-        return <JsonTool />;
-      case "jwt-decode":
-        return <JwtTool />;
-      case "hash-b64":
-        return <HashBase64Tool />;
-      case "pass-gen":
-        return <PasswordGenTool />;
+      // PDF (10)
+      case "pdf-merge": return <PdfMergeTool initialFiles={droppedFiles} />;
+      case "pdf-split": return <PdfSplitTool initialFiles={droppedFiles} />;
+      case "pdf-compress": return <PdfCompressTool initialFiles={droppedFiles} />;
+      case "pdf-rotate": return <PdfRotateWatermarkTool initialFiles={droppedFiles} />;
+      case "images-to-pdf": return <ImagesToPdfTool initialFiles={droppedFiles} />;
+      case "text-to-pdf": return <TextToPdfTool />;
+      case "pdf-sign": return <PdfSignTool initialFiles={droppedFiles} />;
+      case "pdf-remove-pages": return <PdfRemovePagesTool initialFiles={droppedFiles} />;
+      case "pdf-page-numbers": return <PdfPageNumbersTool initialFiles={droppedFiles} />;
+      case "pdf-metadata": return <PdfMetadataTool initialFiles={droppedFiles} />;
+
+      // Images & Design (14)
+      case "img-compress": return <ImageCompressTool initialFiles={droppedFiles} />;
+      case "img-resize": return <ImageResizeTool initialFiles={droppedFiles} />;
+      case "img-rotate": return <ImageRotateFlipTool initialFiles={droppedFiles} />;
+      case "img-blur": return <ImageBlurTool initialFiles={droppedFiles} />;
+      case "exif-strip": return <ExifStripperTool initialFiles={droppedFiles} />;
+      case "qr-studio": return <QrStudioTool />;
+      case "img-filters": return <ImageFiltersTool initialFiles={droppedFiles} />;
+      case "img-color-picker": return <ImageColorPickerTool initialFiles={droppedFiles} />;
+      case "favicon-pack": return <FaviconPackTool initialFiles={droppedFiles} />;
+      case "svg-to-png": return <SvgToPngTool />;
+      case "meme-maker": return <MemeMakerTool initialFiles={droppedFiles} />;
+      case "placeholder-gen": return <PlaceholderGenTool />;
+      case "css-gradient": return <CssGradientTool />;
+      case "aspect-ratio": return <AspectRatioCalcTool />;
+
+      // Text & Writing (14)
+      case "word-counter": return <WordCounterTool />;
+      case "markdown-editor": return <MarkdownTool />;
+      case "diff-checker": return <DiffCheckerTool />;
+      case "dedupe-lines":
+      case "sort-lines":
+      case "find-replace":
+      case "text-cleaner":
+      case "case-dev":
+      case "lorem-gen":
+      case "text-reverse":
+      case "list-comma":
+      case "char-freq":
+      case "morse-code":
+      case "upside-down":
+        return <TextUtilitySuite key={id} toolId={id} />;
+
+      // Data & CSV (10)
+      case "csv-viewer": return <CsvViewerTool initialFiles={droppedFiles} />;
+      case "json-format": return <JsonTool />;
+      case "json-to-csv":
+      case "json-keys":
+      case "tsv-csv":
+      case "xml-format":
+      case "yaml-json":
+      case "sql-format":
+      case "mock-data":
+      case "csv-column-extract":
+        return <DataUtilitySuite key={id} toolId={id} />;
+
+      // Developer (14)
+      case "jwt-decode": return <JwtTool />;
+      case "hash-b64": return <HashBase64Tool />;
+      case "pass-gen": return <PasswordGenTool />;
+      case "url-encode":
+      case "html-entities":
+      case "uuid-gen":
+      case "regex-tester":
+      case "unix-time":
+      case "cron-helper":
+      case "http-status":
+      case "css-minify":
+      case "color-convert":
+      case "ip-subnet":
+      case "env-parser":
+        return <DevUtilitySuite key={id} toolId={id} />;
+
+      // Student & Math (14)
+      case "gpa-calc": return <GpaCalcTool />;
+      case "percent-calc": return <PercentageCalcTool />;
+      case "pomodoro": return <PomodoroTool />;
+      case "sci-calc": return <SciCalcTool />;
+      case "unit-convert": return <UnitConverterTool />;
+      case "date-diff": return <DateDiffTool />;
+      case "timezone-conv": return <TimezoneTool />;
+      case "discount-tax": return <DiscountTaxTool />;
+      case "margin-markup": return <MarginMarkupTool />;
+      case "emi-calc": return <EmiCalcTool />;
+      case "tip-split": return <TipSplitTool />;
+      case "typing-test": return <TypingTestTool />;
+      case "base-convert": return <BaseConverterTool />;
+      case "random-picker": return <RandomPickerTool />;
+
+      // Business & Creator (8)
+      case "invoice-gen": return <InvoicePdfTool />;
+      case "utm-builder": return <UtmBuilderTool />;
+      case "social-counter": return <SocialCounterTool />;
+      case "hashtag-clean": return <HashtagCleanerTool />;
+      case "study-checklist": return <StudyChecklistTool />;
+      case "email-sig": return <EmailSigTool />;
+      case "habit-counter": return <HabitStreakTool />;
+      case "read-time-plan": return <ReadingPlannerTool />;
+
+      default:
+        return null;
     }
   }
+
+  const pinnedTools = useMemo(
+    () => favorites.map((id) => TOOL_CATALOG.find((t) => t.id === id)).filter(Boolean) as typeof TOOL_CATALOG,
+    [favorites]
+  );
+
+  const recentTools = useMemo(
+    () => recents.map((id) => TOOL_CATALOG.find((t) => t.id === id)).filter(Boolean) as typeof TOOL_CATALOG,
+    [recents]
+  );
 
   return (
     <FollowGateShell
@@ -371,7 +278,7 @@ export function DropDeskApp() {
             className="inline-flex items-center gap-1.5 rounded-md bg-black px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#ea580c]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to index</span>
+            <span>All {TOOL_CATALOG.length} tools</span>
           </button>
         ) : null
       }
@@ -379,14 +286,14 @@ export function DropDeskApp() {
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {!activeTool ? (
           <>
-            {/* Editorial Hero + Signature Drop Box */}
-            <div className="grid grid-cols-1 gap-8 border-b border-[#e5dec9] pb-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+            {/* Editorial Hero + Drop Box */}
+            <div className="grid grid-cols-1 gap-8 border-b border-[#ded6c6] pb-9 lg:grid-cols-[1.25fr_1fr] lg:items-center">
               <div className="max-w-xl">
                 <h1 className="text-4xl font-extrabold tracking-tight text-black sm:text-5xl sm:leading-[1.06]">
-                  Tools that run in your tab.
+                  {TOOL_CATALOG.length} tools that run in your tab.
                 </h1>
-                <p className="mt-4 text-base leading-relaxed text-[#5c5248]">
-                  Edit PDFs, compress or crop images, strip photo metadata, count essay words, compare drafts, and inspect CSV or JSON files locally without creating an account.
+                <p className="mt-4 text-base leading-relaxed text-[#433d35]">
+                  PDFs, images, text, spreadsheets, math, and developer utilities processed locally in your browser with no sign-up.
                 </p>
               </div>
 
@@ -401,18 +308,18 @@ export function DropDeskApp() {
                   setIsDragging(false);
                   handleUniversalDrop(e.dataTransfer.files);
                 }}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors ${
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-9 text-center transition-colors ${
                   isDragging
                     ? "border-[#ea580c] bg-amber-50"
-                    : "border-[#d97706]/60 bg-[#faf7f0] hover:border-[#ea580c]"
+                    : "border-[#d97706]/70 bg-white hover:border-[#ea580c]"
                 }`}
               >
                 <UploadCloud className="h-8 w-8 text-[#ea580c]" />
-                <p className="mt-3 text-base font-bold text-black">
+                <p className="mt-2.5 text-base font-bold text-black">
                   Drop a PDF, image, or CSV
                 </p>
-                <p className="mt-1 text-sm text-[#5c5248]">
-                  Opens the matching tool right away (up to 50 MB)
+                <p className="mt-1 text-sm text-[#433d35]">
+                  Opens the matching tool automatically (up to 50 MB)
                 </p>
                 {dropError && <p className="mt-2 text-xs font-semibold text-[#dc2626]">{dropError}</p>}
                 <input
@@ -425,8 +332,44 @@ export function DropDeskApp() {
               </label>
             </div>
 
-            {/* Category Tabs & Search */}
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {/* Pinned & Recent Bar */}
+            {(pinnedTools.length > 0 || recentTools.length > 0) && (
+              <div className="mt-6 flex flex-wrap items-center gap-2 border-b border-[#ded6c6] pb-5 text-xs">
+                {pinnedTools.length > 0 && (
+                  <>
+                    <span className="font-bold text-[#d97706]">Pinned:</span>
+                    {pinnedTools.map((t) => (
+                      <button
+                        key={`fav-${t.id}`}
+                        type="button"
+                        onClick={() => openTool(t.id)}
+                        className="rounded-md border border-[#d97706]/40 bg-amber-50 px-2.5 py-1 font-semibold text-[#b45309] hover:border-[#ea580c]"
+                      >
+                        {t.name}
+                      </button>
+                    ))}
+                  </>
+                )}
+                {recentTools.length > 0 && (
+                  <>
+                    <span className="font-bold text-[#433d35] ml-1">Recent:</span>
+                    {recentTools.map((t) => (
+                      <button
+                        key={`rec-${t.id}`}
+                        type="button"
+                        onClick={() => openTool(t.id)}
+                        className="rounded-md border border-[#ded6c6] bg-white px-2.5 py-1 font-semibold text-black hover:border-[#ea580c]"
+                      >
+                        {t.name}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Filter & Search Bar */}
+            <div className="mt-7 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap gap-1.5">
                 {FILTER_TABS.map((cat) => {
                   const active = category === cat;
@@ -435,10 +378,10 @@ export function DropDeskApp() {
                       key={cat}
                       type="button"
                       onClick={() => setCategory(cat)}
-                      className={`rounded-md border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         active
                           ? "border-[#ea580c] bg-[#ea580c] text-white"
-                          : "border-[#e5dec9] bg-white text-[#5c5248] hover:border-[#d97706] hover:text-black"
+                          : "border-[#ded6c6] bg-white text-[#433d35] hover:border-[#d97706] hover:text-black"
                       }`}
                     >
                       {cat}
@@ -447,21 +390,22 @@ export function DropDeskApp() {
                 })}
               </div>
 
-              <div className="relative w-full sm:w-80">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5248]" />
+              <div className="relative w-full lg:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#433d35]" />
                 <input
+                  ref={searchRef}
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Find a tool..."
-                  className="w-full rounded-md border border-[#e5dec9] bg-white py-2 pl-10 pr-3 text-sm text-black placeholder-[#5c5248] focus:border-[#ea580c] focus:outline-none"
+                  placeholder={`Search ${TOOL_CATALOG.length} tools (press /)...`}
+                  className="w-full rounded-md border border-[#ded6c6] bg-white py-2 pl-9 pr-3 text-sm text-black placeholder-[#433d35] focus:border-[#ea580c] focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* Grouped Hairline Tool Index (Distinct from identical SaaS card grids) */}
+            {/* 7 Properly Aligned Sections */}
             <div className="mt-8 space-y-10">
-              {CATEGORIES.filter((cat) => category === "All" || category === cat).map((cat) => {
+              {TOOL_CATEGORIES.filter((cat) => category === "All" || category === cat).map((cat) => {
                 const items = filtered.filter((t) => t.category === cat);
                 if (!items.length) return null;
                 return (
@@ -470,39 +414,52 @@ export function DropDeskApp() {
                       <h2 className="text-xl font-extrabold tracking-tight text-black">
                         {cat}
                       </h2>
-                      <span className="text-xs font-semibold text-[#5c5248]">
-                        {items.length} {items.length === 1 ? "tool" : "tools"}
+                      <span className="text-xs font-semibold text-[#433d35]">
+                        {items.length} tools
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {items.map((tool) => {
-                        const Icon = tool.icon;
+                        const isFav = favorites.includes(tool.id);
                         return (
-                          <button
+                          <div
                             key={tool.id}
-                            type="button"
-                            onClick={() => {
-                              setDroppedFiles([]);
-                              setActiveToolId(tool.id);
+                            onClick={() => openTool(tool.id)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openTool(tool.id);
+                              }
                             }}
-                            className="tool-row group flex items-start gap-4 px-2 py-4 text-left"
+                            className="tool-cell cursor-pointer p-4 flex flex-col justify-between"
                           >
-                            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#d97706] group-hover:text-[#ea580c]" />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <span className="text-base font-bold text-black group-hover:text-[#ea580c]">
+                            <div>
+                              <div className="flex items-start justify-between gap-2">
+                                <h3 className="text-sm font-bold text-black">
                                   {tool.name}
-                                </span>
-                                <span className="shrink-0 text-xs font-medium text-[#5c5248]">
-                                  {tool.formatTag}
-                                </span>
+                                </h3>
+                                <button
+                                  type="button"
+                                  onClick={(e) => toggleFav(tool.id, e)}
+                                  aria-label={isFav ? "Unpin tool" : "Pin tool"}
+                                  className={`shrink-0 rounded p-0.5 ${
+                                    isFav ? "text-[#d97706]" : "text-[#433d35]/50 hover:text-[#d97706]"
+                                  }`}
+                                >
+                                  <Star className="h-3.5 w-3.5" fill={isFav ? "currentColor" : "none"} />
+                                </button>
                               </div>
-                              <p className="mt-1 text-sm leading-relaxed text-[#5c5248]">
+                              <p className="mt-1.5 text-xs leading-relaxed text-[#433d35]">
                                 {tool.desc}
                               </p>
                             </div>
-                          </button>
+                            <p className="mt-3 text-[11px] font-semibold text-[#b45309]">
+                              {tool.formatTag}
+                            </p>
+                          </div>
                         );
                       })}
                     </div>
@@ -511,7 +468,7 @@ export function DropDeskApp() {
               })}
 
               {filtered.length === 0 && (
-                <div className="rounded-lg border border-[#e5dec9] bg-[#faf7f0] p-8 text-center">
+                <div className="rounded-lg border border-[#ded6c6] bg-white p-8 text-center">
                   <p className="text-sm font-semibold text-black">
                     No tools matched &ldquo;{search}&rdquo;.
                   </p>
@@ -530,27 +487,25 @@ export function DropDeskApp() {
             </div>
           </>
         ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
-            <aside className="hidden lg:block rounded-lg border border-[#e5dec9] bg-[#faf7f0] p-3 h-fit">
-              <p className="px-2 pb-2 text-xs font-bold text-[#5c5248]">
-                Switch tool
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[270px_1fr]">
+            <aside className="hidden lg:block rounded-lg border border-[#ded6c6] bg-white p-3 h-fit max-h-[80vh] overflow-y-auto">
+              <p className="px-2 pb-2 text-xs font-bold text-[#433d35]">
+                {activeTool.category} tools
               </p>
               <div className="space-y-1">
-                {TOOLS.map((t) => {
-                  const Icon = t.icon;
+                {TOOL_CATALOG.filter((t) => t.category === activeTool.category).map((t) => {
                   const active = t.id === activeTool.id;
                   return (
                     <button
                       key={t.id}
                       type="button"
-                      onClick={() => selectTool(t.id)}
-                      className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                      onClick={() => openTool(t.id)}
+                      className={`flex w-full items-center rounded-md px-3 py-2 text-left text-xs font-semibold transition-colors ${
                         active
                           ? "bg-[#ea580c] text-white"
-                          : "text-[#5c5248] hover:bg-white hover:text-black"
+                          : "text-[#433d35] hover:bg-[#f4efe4] hover:text-black"
                       }`}
                     >
-                      <Icon className="h-4 w-4 shrink-0" />
                       <span className="truncate">{t.name}</span>
                     </button>
                   );
@@ -558,15 +513,14 @@ export function DropDeskApp() {
               </div>
             </aside>
 
-            <section className="rounded-lg border border-[#e5dec9] bg-white p-6">
-              {/* Mobile tool switcher */}
+            <section className="rounded-lg border border-[#ded6c6] bg-white p-6">
               <div className="mb-4 lg:hidden">
                 <select
                   value={activeTool.id}
-                  onChange={(e) => selectTool(e.target.value as ToolId)}
-                  className="w-full rounded-md border border-[#e5dec9] bg-[#faf7f0] px-3 py-2.5 text-sm font-semibold text-black"
+                  onChange={(e) => openTool(e.target.value)}
+                  className="w-full rounded-md border border-[#ded6c6] bg-[#faf7f0] px-3 py-2.5 text-sm font-semibold text-black"
                 >
-                  {TOOLS.map((t) => (
+                  {TOOL_CATALOG.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.category}: {t.name}
                     </option>
@@ -574,13 +528,13 @@ export function DropDeskApp() {
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5dec9] pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ded6c6] pb-4">
                 <div>
                   <h1 className="text-2xl font-extrabold tracking-tight text-black">{activeTool.name}</h1>
-                  <p className="mt-1 text-sm text-[#5c5248]">{activeTool.desc}</p>
+                  <p className="mt-1 text-sm text-[#433d35]">{activeTool.desc}</p>
                 </div>
                 <span className="rounded border border-[#d97706]/30 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-[#b45309]">
-                  Runs in browser
+                  {activeTool.category}
                 </span>
               </div>
 

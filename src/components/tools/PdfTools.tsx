@@ -752,3 +752,128 @@ export function TextToPdfTool() {
     </div>
   );
 }
+
+/* 8. Remove PDF Pages */
+export function PdfRemovePagesTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [removeInput, setRemoveInput] = useState("1");
+  const [status, setStatus] = useState("");
+
+  async function removeAndSave() {
+    if (!file) return;
+    const doc = await PDFDocument.load(await file.arrayBuffer());
+    const toRemove = new Set(
+      removeInput
+        .split(",")
+        .map((n) => parseInt(n.trim(), 10) - 1)
+        .filter((n) => !isNaN(n) && n >= 0 && n < doc.getPageCount())
+    );
+    const keep = doc.getPageIndices().filter((i) => !toRemove.has(i));
+    if (!keep.length) {
+      setStatus("Cannot remove all pages.");
+      return;
+    }
+    const outDoc = await PDFDocument.create();
+    const copied = await outDoc.copyPages(doc, keep);
+    copied.forEach((p) => outDoc.addPage(p));
+    triggerDownload(await outDoc.save(), `trimmed-${file.name}`);
+    setStatus(`Removed ${toRemove.size} page(s); ${keep.length} remaining.`);
+  }
+
+  return (
+    <div className="space-y-4">
+      <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-6 text-center hover:border-[#ea580c]">
+        <span className="text-sm font-semibold text-[#181410]">{file ? file.name : "Choose a PDF"}</span>
+        <input type="file" accept=".pdf,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
+      </label>
+      <label className="block text-xs font-semibold text-[#181410]">
+        Page numbers to remove (comma-separated, e.g. 1, 3):
+        <input type="text" value={removeInput} onChange={(e) => setRemoveInput(e.target.value)} className="mt-1 w-full rounded-md border border-[#e6ddd0] bg-white px-3 py-2 text-sm" />
+      </label>
+      <div className="flex items-center justify-between">
+        <button type="button" disabled={!file} onClick={removeAndSave} className="rounded-md bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">Remove &amp; Download</button>
+        {status && <p className="text-xs font-medium text-[#059669]">{status}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* 9. Add PDF Page Numbers */
+export function PdfPageNumbersTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [status, setStatus] = useState("");
+
+  async function addNumbers() {
+    if (!file) return;
+    const doc = await PDFDocument.load(await file.arrayBuffer());
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const pages = doc.getPages();
+    pages.forEach((p, idx) => {
+      const { width } = p.getSize();
+      p.drawText(`${idx + 1} / ${pages.length}`, {
+        x: width / 2 - 14,
+        y: 22,
+        size: 10,
+        font,
+        color: rgb(0.25, 0.25, 0.25),
+      });
+    });
+    triggerDownload(await doc.save(), `numbered-${file.name}`);
+    setStatus(`Added page numbers to ${pages.length} page(s).`);
+  }
+
+  return (
+    <div className="space-y-4">
+      <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-6 text-center hover:border-[#ea580c]">
+        <span className="text-sm font-semibold text-[#181410]">{file ? file.name : "Choose a PDF to number"}</span>
+        <input type="file" accept=".pdf,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
+      </label>
+      <div className="flex items-center justify-between">
+        <button type="button" disabled={!file} onClick={addNumbers} className="rounded-md bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">Add Numbers &amp; Download</button>
+        {status && <p className="text-xs font-medium text-[#059669]">{status}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* 10. PDF Metadata Inspector */
+export function PdfMetadataTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [info, setInfo] = useState<Record<string, string> | null>(null);
+
+  useEffect(() => {
+    if (!file) return;
+    file.arrayBuffer().then(async (buf) => {
+      try {
+        const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
+        const p0 = doc.getPages()[0]?.getSize();
+        setInfo({
+          Pages: String(doc.getPageCount()),
+          "First Page Size": p0 ? `${Math.round(p0.width)} × ${Math.round(p0.height)} pt` : "—",
+          Title: doc.getTitle() || "—",
+          Author: doc.getAuthor() || "—",
+          Creator: doc.getCreator() || "—",
+          Producer: doc.getProducer() || "—",
+        });
+      } catch {
+        setInfo({ Error: "Could not read PDF metadata" });
+      }
+    });
+  }, [file]);
+
+  return (
+    <div className="space-y-4">
+      <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-6 text-center hover:border-[#ea580c]">
+        <span className="text-sm font-semibold text-[#181410]">{file ? file.name : "Choose a PDF to inspect"}</span>
+        <input type="file" accept=".pdf,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
+      </label>
+      {info && (
+        <dl className="grid grid-cols-2 gap-3 rounded-lg border border-[#e6ddd0] bg-[#faf7f0] p-4 text-xs">
+          {Object.entries(info).map(([k, v]) => (
+            <div key={k}><dt className="font-semibold text-[#5c5248]">{k}</dt><dd className="mt-0.5 font-bold text-[#181410]">{v}</dd></div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}

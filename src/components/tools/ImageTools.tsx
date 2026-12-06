@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
+import JSZip from "jszip";
 import { Download } from "lucide-react";
 import { runWithFollowGate } from "@/lib/exportGate";
 import { safeFileName } from "@/lib/security";
@@ -750,6 +751,295 @@ export function ImageBlurTool({ initialFiles }: { initialFiles?: File[] }) {
           Download Redacted PNG
         </button>
         {status && <p className="text-sm font-medium text-[#059669]">{status}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* 11. Image Filters (Brightness, Contrast, Grayscale, Sepia, Invert) */
+export function ImageFiltersTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [brightness, setBrightness] = useState(100);
+  const [contrast, setContrast] = useState(100);
+  const [grayscale, setGrayscale] = useState(0);
+  const [sepia, setSepia] = useState(0);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (!file || !canvasRef.current) return;
+    let active = true;
+    createImageBitmap(file).then((bmp) => {
+      if (!active || !canvasRef.current) return;
+      const c = canvasRef.current;
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext("2d");
+      if (!ctx) return;
+      ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) grayscale(${grayscale}%) sepia(${sepia}%)`;
+      ctx.drawImage(bmp, 0, 0);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [file, brightness, contrast, grayscale, sepia]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <label className="flex-1 flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-5 text-sm font-semibold hover:border-[#ea580c]">
+          <span>{file ? file.name : "Choose an image"}</span>
+          <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
+        </label>
+        <button type="button" onClick={() => createSampleImageFile().then(setFile)} className="rounded-lg border border-[#e6ddd0] bg-white px-3.5 py-2 text-xs font-semibold">Try sample</button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 text-xs font-semibold">
+        <label>Brightness ({brightness}%) <input type="range" min={30} max={200} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} className="w-full accent-[#ea580c]" /></label>
+        <label>Contrast ({contrast}%) <input type="range" min={30} max={200} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} className="w-full accent-[#ea580c]" /></label>
+        <label>Grayscale ({grayscale}%) <input type="range" min={0} max={100} value={grayscale} onChange={(e) => setGrayscale(Number(e.target.value))} className="w-full accent-[#ea580c]" /></label>
+        <label>Sepia ({sepia}%) <input type="range" min={0} max={100} value={sepia} onChange={(e) => setSepia(Number(e.target.value))} className="w-full accent-[#ea580c]" /></label>
+      </div>
+      {file && <canvas ref={canvasRef} className="mx-auto max-h-64 max-w-full rounded border border-[#e6ddd0]" />}
+      <button type="button" disabled={!file} onClick={() => canvasRef.current?.toBlob((b) => b && saveBlob(b, "filtered.png"))} className="rounded-lg bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">Download PNG</button>
+    </div>
+  );
+}
+
+/* 12. Image Color Picker */
+export function ImageColorPickerTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [picked, setPicked] = useState("#ea580c");
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (!file || !canvasRef.current) return;
+    createImageBitmap(file).then((bmp) => {
+      const c = canvasRef.current;
+      if (!c) return;
+      c.width = bmp.width;
+      c.height = bmp.height;
+      c.getContext("2d")?.drawImage(bmp, 0, 0);
+    }).catch(() => {});
+  }, [file]);
+
+  function onPick(e: React.PointerEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current;
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - r.left) / r.width) * c.width);
+    const y = Math.floor(((e.clientY - r.top) / r.height) * c.height);
+    const d = c.getContext("2d")?.getImageData(x, y, 1, 1).data;
+    if (d) {
+      const hex = `#${[d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+      setPicked(hex);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <label className="flex-1 flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-5 text-sm font-semibold">
+          <span>{file ? file.name : "Choose an image to pick colors from"}</span>
+          <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
+        </label>
+        <button type="button" onClick={() => createSampleImageFile().then(setFile)} className="rounded-lg border border-[#e6ddd0] bg-white px-3.5 py-2 text-xs font-semibold">Try sample</button>
+      </div>
+      <div className="flex items-center gap-3 rounded-lg border border-[#e6ddd0] bg-[#faf7f0] p-3">
+        <span className="h-8 w-8 rounded border border-[#e6ddd0]" style={{ backgroundColor: picked }} />
+        <span className="font-mono text-sm font-bold">{picked.toUpperCase()}</span>
+      </div>
+      {file && <canvas ref={canvasRef} onPointerDown={onPick} className="mx-auto max-h-72 max-w-full cursor-crosshair rounded border border-[#e6ddd0]" />}
+    </div>
+  );
+}
+
+/* 13. Favicon & App Icon Pack */
+export function FaviconPackTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [status, setStatus] = useState("");
+
+  async function buildPack() {
+    if (!file) return;
+    const bmp = await createImageBitmap(file);
+    const zip = new JSZip();
+    for (const sz of [16, 32, 180, 512]) {
+      const c = document.createElement("canvas");
+      c.width = sz;
+      c.height = sz;
+      c.getContext("2d")?.drawImage(bmp, 0, 0, sz, sz);
+      const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/png"));
+      if (blob) zip.file(`icon-${sz}x${sz}.png`, blob);
+    }
+    const zBlob = await zip.generateAsync({ type: "blob" });
+    saveBlob(zBlob, "dropdesk-favicons.zip");
+    setStatus("Generated 16, 32, 180, and 512px icons in ZIP.");
+  }
+
+  return (
+    <div className="space-y-4">
+      <label className="flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-6 text-sm font-semibold">
+        <span>{file ? file.name : "Select square logo image"}</span>
+        <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
+      </label>
+      <div className="flex items-center justify-between">
+        <button type="button" disabled={!file} onClick={buildPack} className="rounded-lg bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">Generate Icon ZIP</button>
+        {status && <p className="text-xs font-medium text-[#059669]">{status}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* 14. SVG to PNG */
+export function SvgToPngTool() {
+  const [svg, setSvg] = useState('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" rx="32" fill="#ea580c"/><circle cx="128" cy="128" r="64" fill="#ffffff"/></svg>');
+  const [size, setSize] = useState(512);
+
+  function convert() {
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = size;
+      c.height = size;
+      c.getContext("2d")?.drawImage(img, 0, 0, size, size);
+      c.toBlob((out) => out && saveBlob(out, `svg-${size}px.png`), "image/png");
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
+
+  return (
+    <div className="space-y-4">
+      <textarea rows={5} value={svg} onChange={(e) => setSvg(e.target.value)} className="w-full rounded-md border border-[#e6ddd0] bg-[#faf7f0] p-3 font-mono text-xs" />
+      <div className="flex items-center gap-3">
+        <input type="number" min={32} max={4096} value={size} onChange={(e) => setSize(Number(e.target.value) || 512)} className="w-28 rounded-md border border-[#e6ddd0] bg-white px-3 py-2 text-xs" />
+        <button type="button" onClick={convert} className="rounded-md bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white">Convert to PNG</button>
+      </div>
+    </div>
+  );
+}
+
+/* 15. Meme / Caption Maker */
+export function MemeMakerTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [top, setTop] = useState("WHEN EVERYTHING");
+  const [bottom, setBottom] = useState("RUNS IN YOUR BROWSER");
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (!file || !canvasRef.current) return;
+    createImageBitmap(file).then((bmp) => {
+      const c = canvasRef.current;
+      if (!c) return;
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(bmp, 0, 0);
+      const fs = Math.max(24, Math.round(c.width / 14));
+      ctx.font = `900 ${fs}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = Math.max(3, Math.round(fs / 8));
+      if (top) { ctx.strokeText(top, c.width / 2, fs + 16); ctx.fillText(top, c.width / 2, fs + 16); }
+      if (bottom) { ctx.strokeText(bottom, c.width / 2, c.height - 20); ctx.fillText(bottom, c.width / 2, c.height - 20); }
+    }).catch(() => {});
+  }, [file, top, bottom]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <label className="flex-1 flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-5 text-sm font-semibold">
+          <span>{file ? file.name : "Choose image"}</span>
+          <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
+        </label>
+        <button type="button" onClick={() => createSampleImageFile().then(setFile)} className="rounded-lg border border-[#e6ddd0] bg-white px-3.5 py-2 text-xs font-semibold">Try sample</button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <input type="text" value={top} onChange={(e) => setTop(e.target.value)} placeholder="Top caption" className="rounded-md border border-[#e6ddd0] bg-white px-3 py-2 text-xs" />
+        <input type="text" value={bottom} onChange={(e) => setBottom(e.target.value)} placeholder="Bottom caption" className="rounded-md border border-[#e6ddd0] bg-white px-3 py-2 text-xs" />
+      </div>
+      {file && <canvas ref={canvasRef} className="mx-auto max-h-72 max-w-full rounded border border-[#e6ddd0]" />}
+      <button type="button" disabled={!file} onClick={() => canvasRef.current?.toBlob((b) => b && saveBlob(b, "captioned.png"))} className="rounded-md bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">Download PNG</button>
+    </div>
+  );
+}
+
+/* 16. Placeholder Image Maker */
+export function PlaceholderGenTool() {
+  const [w, setW] = useState(800);
+  const [h, setH] = useState(450);
+  const [bg, setBg] = useState("#f4efe4");
+  const [fg, setFg] = useState("#181410");
+
+  function downloadPlaceholder() {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = fg;
+      ctx.font = `bold ${Math.max(18, Math.round(w / 18))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${w} × ${h}`, w / 2, h / 2);
+    }
+    c.toBlob((b) => b && saveBlob(b, `placeholder-${w}x${h}.png`));
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs font-semibold">
+        <label>Width <input type="number" value={w} onChange={(e) => setW(Number(e.target.value) || 100)} className="mt-1 w-full rounded-md border border-[#e6ddd0] bg-white px-3 py-2" /></label>
+        <label>Height <input type="number" value={h} onChange={(e) => setH(Number(e.target.value) || 100)} className="mt-1 w-full rounded-md border border-[#e6ddd0] bg-white px-3 py-2" /></label>
+        <label>Background <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="mt-1 h-9 w-full rounded border border-[#e6ddd0]" /></label>
+        <label>Text <input type="color" value={fg} onChange={(e) => setFg(e.target.value)} className="mt-1 h-9 w-full rounded border border-[#e6ddd0]" /></label>
+      </div>
+      <button type="button" onClick={downloadPlaceholder} className="rounded-md bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white">Download PNG</button>
+    </div>
+  );
+}
+
+/* 17. CSS Gradient Builder */
+export function CssGradientTool() {
+  const [c1, setC1] = useState("#ea580c");
+  const [c2, setC2] = useState("#d97706");
+  const [angle, setAngle] = useState(135);
+  const css = `background: linear-gradient(${angle}deg, ${c1} 0%, ${c2} 100%);`;
+
+  return (
+    <div className="space-y-4">
+      <div className="h-36 w-full rounded-lg border border-[#e6ddd0]" style={{ background: `linear-gradient(${angle}deg, ${c1}, ${c2})` }} />
+      <div className="grid grid-cols-3 gap-3 text-xs font-semibold">
+        <label>Color 1 <input type="color" value={c1} onChange={(e) => setC1(e.target.value)} className="mt-1 h-9 w-full rounded border border-[#e6ddd0]" /></label>
+        <label>Color 2 <input type="color" value={c2} onChange={(e) => setC2(e.target.value)} className="mt-1 h-9 w-full rounded border border-[#e6ddd0]" /></label>
+        <label>Angle ({angle}°) <input type="range" min={0} max={360} value={angle} onChange={(e) => setAngle(Number(e.target.value))} className="mt-3 w-full accent-[#ea580c]" /></label>
+      </div>
+      <pre className="rounded-md border border-[#e6ddd0] bg-[#faf7f0] p-3 font-mono text-xs">{css}</pre>
+    </div>
+  );
+}
+
+/* 18. Aspect Ratio Calculator */
+export function AspectRatioCalcTool() {
+  const [w1, setW1] = useState(1920);
+  const [h1, setH1] = useState(1080);
+  const [w2, setW2] = useState(1280);
+  const h2 = w1 > 0 ? Math.round((w2 * h1) / w1) : 0;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 text-xs font-semibold">
+        <label>Original Width <input type="number" value={w1} onChange={(e) => setW1(Number(e.target.value) || 1)} className="mt-1 w-full rounded-md border border-[#e6ddd0] bg-white px-3 py-2 text-sm" /></label>
+        <label>Original Height <input type="number" value={h1} onChange={(e) => setH1(Number(e.target.value) || 1)} className="mt-1 w-full rounded-md border border-[#e6ddd0] bg-white px-3 py-2 text-sm" /></label>
+      </div>
+      <label className="block text-xs font-semibold">
+        Target Width
+        <input type="number" value={w2} onChange={(e) => setW2(Number(e.target.value) || 1)} className="mt-1 w-full rounded-md border border-[#e6ddd0] bg-white px-3 py-2 text-sm" />
+      </label>
+      <div className="rounded-lg border border-[#e6ddd0] bg-[#faf7f0] p-4 text-lg font-extrabold text-[#ea580c]">
+        Scaled Size: {w2} &times; {h2} px
       </div>
     </div>
   );
