@@ -15,12 +15,28 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://dropdesk.pages.dev"),
   title: "DropDesk: Browser tools for PDFs, images, and text",
   description:
-    "Merge or sign PDFs, compress and crop images, strip photo metadata, count words, compare drafts, and inspect JSON locally in your browser.",
+    "21 tools that run in your tab. Merge, compress, or sign PDFs, crop or blur images, strip photo metadata, count words, and inspect JSON with no sign-up.",
   icons: {
     icon: "/pfp.jpg",
     apple: "/pfp.jpg",
+  },
+  openGraph: {
+    title: "DropDesk: 21 browser tools with no sign-up",
+    description:
+      "Edit PDFs, compress or blur images, count essay words, compare drafts, and inspect CSV or JSON locally in your browser.",
+    type: "website",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "DropDesk" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    creator: "@NINJA____1",
+    title: "DropDesk: 21 browser tools with no sign-up",
+    description:
+      "PDFs, images, text, and developer tools that run locally in your tab.",
+    images: ["/og.png"],
   },
 };
 

@@ -31,15 +31,6 @@ body {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-/* Hide underlying site until follow gate is unlocked (zero-ms flash) */
-body:not(.gate-unlocked) > div > header,
-body:not(.gate-unlocked) > div > main,
-body:not(.gate-unlocked) > div > footer {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
 /* Hairline tool index row */
 .tool-row {
   border-bottom: 1px solid var(--line);

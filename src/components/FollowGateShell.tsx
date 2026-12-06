@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useEffect, useState, useSyncExternalStore } from "react";
-import { ArrowUpRight, CheckCircle2, Lock, Monitor, Moon, Sun } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Lock, Monitor, Moon, Sun, X } from "lucide-react";
+import {
+  clearPendingFollowAction,
+  completeFollowGateAndRunPending,
+} from "@/lib/exportGate";
 
-const STORAGE_KEY = "dropDeskFollowed";
 const THEME_KEY = "dropDeskTheme";
 
 type ThemeMode = "light" | "dark" | "device";
@@ -57,6 +60,7 @@ export function FollowGateShell({
   children: React.ReactNode;
   headerRight?: React.ReactNode;
 }) {
+  const [modalOpen, setModalOpen] = useState(false);
   const [hasClickedFollow, setHasClickedFollow] = useState(false);
 
   const theme = useSyncExternalStore<ThemeMode>(
@@ -69,28 +73,14 @@ export function FollowGateShell({
     applyThemeToDom(theme);
   }, [theme]);
 
-  const gateState = useSyncExternalStore<"locked" | "unlocked">(
-    (cb) => {
-      window.addEventListener("dropdesk-unlock", cb);
-      return () => window.removeEventListener("dropdesk-unlock", cb);
-    },
-    () => {
-      try {
-        return localStorage.getItem(STORAGE_KEY) === "1" ? "unlocked" : "locked";
-      } catch {
-        return "locked";
-      }
-    },
-    () => "locked"
-  );
-
   useEffect(() => {
-    if (gateState === "unlocked") {
-      document.body.classList.add("gate-unlocked");
-    } else {
-      document.body.classList.remove("gate-unlocked");
-    }
-  }, [gateState]);
+    const onRequestFollow = () => {
+      setHasClickedFollow(false);
+      setModalOpen(true);
+    };
+    window.addEventListener("dropdesk-request-follow", onRequestFollow);
+    return () => window.removeEventListener("dropdesk-request-follow", onRequestFollow);
+  }, []);
 
   function setTheme(next: ThemeMode) {
     try {
@@ -106,15 +96,15 @@ export function FollowGateShell({
     setHasClickedFollow(true);
   }
 
-  function handleUnlockClick() {
+  function handleUnlockAndDownload() {
     if (!hasClickedFollow) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, "1");
-    } catch {
-      // Ignore storage restrictions
-    }
-    document.body.classList.add("gate-unlocked");
-    window.dispatchEvent(new Event("dropdesk-unlock"));
+    setModalOpen(false);
+    completeFollowGateAndRunPending();
+  }
+
+  function handleCloseModal() {
+    setModalOpen(false);
+    clearPendingFollowAction();
   }
 
   return (
@@ -211,8 +201,8 @@ export function FollowGateShell({
         </div>
       </footer>
 
-      {/* One-Time-Per-Browser Gate (Ultra-compact for X mobile in-app sheet) */}
-      {gateState === "locked" && (
+      {/* One-Time-Per-Browser Export Gate (triggered on first Download/Export) */}
+      {modalOpen && (
         <div
           role="dialog"
           aria-modal="true"
@@ -243,17 +233,27 @@ export function FollowGateShell({
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1 rounded border border-[#d97706]/30 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#b45309]">
-                <Lock className="h-2.5 w-2.5" />
-                One-time
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded border border-[#d97706]/30 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#b45309]">
+                  <Lock className="h-2.5 w-2.5" />
+                  One-time
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  aria-label="Close"
+                  className="rounded p-1 text-[#5c5248] hover:bg-[#faf7f0] hover:text-black"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <h2 id="dropdesk-gate-title" className="mt-2.5 sm:mt-4 text-sm sm:text-lg font-bold tracking-tight text-black">
-              Follow @NINJA____1 to open DropDesk
+              Your file is ready &mdash; follow @NINJA____1 to download
             </h2>
             <p className="hidden sm:block mt-1 text-xs leading-relaxed text-[#5c5248]">
-              This only asks once in your browser. Refreshing later won&apos;t show it again.
+              One-time step in this browser. Every download after this is instant.
             </p>
 
             <div className="mt-2.5 sm:mt-4 flex flex-col gap-1.5 sm:gap-2.5">
@@ -271,7 +271,7 @@ export function FollowGateShell({
               <button
                 type="button"
                 disabled={!hasClickedFollow}
-                onClick={handleUnlockClick}
+                onClick={handleUnlockAndDownload}
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-md border px-3 py-2 sm:py-2.5 text-xs font-semibold transition-colors ${
                   hasClickedFollow
                     ? "border-[#059669]/40 bg-[#059669]/10 text-[#059669] hover:bg-[#059669]/20 cursor-pointer"
@@ -279,7 +279,7 @@ export function FollowGateShell({
                 }`}
               >
                 {hasClickedFollow && <CheckCircle2 className="h-3.5 w-3.5" />}
-                <span>2. Continue to tools</span>
+                <span>2. Download file now</span>
               </button>
             </div>
 

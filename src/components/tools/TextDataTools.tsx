@@ -1,16 +1,38 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { ArrowLeftRight, Check, Copy, Download } from "lucide-react";
+import { runWithFollowGate } from "@/lib/exportGate";
+import { safeFileName } from "@/lib/security";
 
 function downloadText(content: string, filename: string, mime = "text/plain") {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  runWithFollowGate(() => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = safeFileName(filename, "dropdesk-export.txt");
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}
+
+function CopyAction({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        navigator.clipboard?.writeText(value);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1200);
+      }}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6ddd0] bg-white px-3 py-2 text-xs font-semibold text-[#181410] hover:border-[#ea580c]"
+    >
+      {copied ? <Check className="h-3.5 w-3.5 text-[#059669]" /> : <Copy className="h-3.5 w-3.5" />}
+      <span>{copied ? "Copied" : label}</span>
+    </button>
+  );
 }
 
 /* 1. Word Counter & Case Converter */
@@ -181,6 +203,8 @@ export function MarkdownTool() {
         >
           Export .html
         </button>
+        <CopyAction label="Copy Markdown" value={md} />
+        <CopyAction label="Copy HTML" value={markdownToExportHtml(md)} />
       </div>
     </div>
   );
@@ -209,6 +233,30 @@ export function DiffCheckerTool() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setLeft(right);
+            setRight(left);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6ddd0] bg-white px-3 py-1.5 text-xs font-semibold text-[#181410] hover:border-[#ea580c]"
+        >
+          <ArrowLeftRight className="h-3.5 w-3.5" />
+          <span>Swap</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setLeft("");
+            setRight("");
+          }}
+          className="rounded-lg border border-[#e6ddd0] bg-white px-3 py-1.5 text-xs font-semibold text-[#dc2626] hover:border-[#dc2626]"
+        >
+          Clear both
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label className="block text-xs font-semibold text-[#181410]">
           Original Text:

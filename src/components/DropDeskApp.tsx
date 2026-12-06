@@ -28,13 +28,16 @@ import { FollowGateShell } from "@/components/FollowGateShell";
 import { checkFileSize } from "@/lib/security";
 import {
   ImagesToPdfTool,
+  PdfCompressTool,
   PdfMergeTool,
   PdfRotateWatermarkTool,
   PdfSignTool,
   PdfSplitTool,
+  TextToPdfTool,
 } from "@/components/tools/PdfTools";
 import {
   ExifStripperTool,
+  ImageBlurTool,
   ImageCompressTool,
   ImageResizeTool,
   ImageRotateFlipTool,
@@ -58,12 +61,15 @@ type ToolCategory = "PDF" | "Images" | "Text & Data" | "Developer";
 type ToolId =
   | "pdf-merge"
   | "pdf-split"
+  | "pdf-compress"
   | "pdf-rotate"
   | "images-to-pdf"
+  | "text-to-pdf"
   | "pdf-sign"
   | "img-compress"
   | "img-resize"
   | "img-rotate"
+  | "img-blur"
   | "exif-strip"
   | "qr-studio"
   | "word-counter"
@@ -102,6 +108,14 @@ const TOOLS: DeskTool[] = [
     icon: Scissors,
   },
   {
+    id: "pdf-compress",
+    name: "Compress & clean PDF",
+    category: "PDF",
+    desc: "Optimize PDF streams and strip editor metadata.",
+    formatTag: "PDF",
+    icon: FileText,
+  },
+  {
     id: "pdf-rotate",
     name: "Rotate & watermark PDF",
     category: "PDF",
@@ -116,6 +130,14 @@ const TOOLS: DeskTool[] = [
     desc: "Pack PNG, JPG, or WebP images into one PDF.",
     formatTag: "Image to PDF",
     icon: FileImage,
+  },
+  {
+    id: "text-to-pdf",
+    name: "Notes to PDF",
+    category: "PDF",
+    desc: "Turn plain text or essays into a clean A4 PDF.",
+    formatTag: "Text to PDF",
+    icon: FileText,
   },
   {
     id: "pdf-sign",
@@ -148,6 +170,14 @@ const TOOLS: DeskTool[] = [
     desc: "Rotate 90°, 180°, 270° or flip horizontally and vertically.",
     formatTag: "PNG",
     icon: RotateCw,
+  },
+  {
+    id: "img-blur",
+    name: "Blur & redact screenshot",
+    category: "Images",
+    desc: "Drag boxes over emails, numbers, or faces to blur or blackout.",
+    formatTag: "PNG",
+    icon: EyeOff,
   },
   {
     id: "exif-strip",
@@ -273,16 +303,28 @@ export function DropDeskApp() {
     }
   }
 
+  function selectTool(nextId: ToolId) {
+    const nextTool = TOOLS.find((t) => t.id === nextId);
+    if (activeTool && nextTool && activeTool.category !== nextTool.category) {
+      setDroppedFiles([]);
+    }
+    setActiveToolId(nextId);
+  }
+
   function renderToolBody(id: ToolId) {
     switch (id) {
       case "pdf-merge":
         return <PdfMergeTool initialFiles={droppedFiles} />;
       case "pdf-split":
         return <PdfSplitTool initialFiles={droppedFiles} />;
+      case "pdf-compress":
+        return <PdfCompressTool initialFiles={droppedFiles} />;
       case "pdf-rotate":
         return <PdfRotateWatermarkTool initialFiles={droppedFiles} />;
       case "images-to-pdf":
         return <ImagesToPdfTool initialFiles={droppedFiles} />;
+      case "text-to-pdf":
+        return <TextToPdfTool />;
       case "pdf-sign":
         return <PdfSignTool initialFiles={droppedFiles} />;
       case "img-compress":
@@ -291,6 +333,8 @@ export function DropDeskApp() {
         return <ImageResizeTool initialFiles={droppedFiles} />;
       case "img-rotate":
         return <ImageRotateFlipTool initialFiles={droppedFiles} />;
+      case "img-blur":
+        return <ImageBlurTool initialFiles={droppedFiles} />;
       case "exif-strip":
         return <ExifStripperTool initialFiles={droppedFiles} />;
       case "qr-studio":
@@ -499,10 +543,7 @@ export function DropDeskApp() {
                     <button
                       key={t.id}
                       type="button"
-                      onClick={() => {
-                        setDroppedFiles([]);
-                        setActiveToolId(t.id);
-                      }}
+                      onClick={() => selectTool(t.id)}
                       className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
                         active
                           ? "bg-[#ea580c] text-white"
@@ -522,10 +563,7 @@ export function DropDeskApp() {
               <div className="mb-4 lg:hidden">
                 <select
                   value={activeTool.id}
-                  onChange={(e) => {
-                    setDroppedFiles([]);
-                    setActiveToolId(e.target.value as ToolId);
-                  }}
+                  onChange={(e) => selectTool(e.target.value as ToolId)}
                   className="w-full rounded-md border border-[#e5dec9] bg-[#faf7f0] px-3 py-2.5 text-sm font-semibold text-black"
                 >
                   {TOOLS.map((t) => (

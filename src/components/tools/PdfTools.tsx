@@ -5,15 +5,18 @@ import { PDFDocument, degrees, rgb, StandardFonts } from "pdf-lib";
 import JSZip from "jszip";
 import { Download, FilePlus2, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { checkFileSize, safeFileName } from "@/lib/security";
+import { runWithFollowGate } from "@/lib/exportGate";
 
 function triggerDownload(bytes: Uint8Array | Blob, filename: string, mime = "application/pdf") {
-  const blob = bytes instanceof Blob ? bytes : new Blob([new Uint8Array(bytes)], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = safeFileName(filename, "dropdesk-output.pdf");
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  runWithFollowGate(() => {
+    const blob = bytes instanceof Blob ? bytes : new Blob([new Uint8Array(bytes)], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = safeFileName(filename, "dropdesk-output.pdf");
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 }
 
 /* 1. Merge PDFs */
@@ -552,6 +555,197 @@ export function PdfRotateWatermarkTool({ initialFiles }: { initialFiles?: File[]
           className="rounded-lg bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#c2410c] disabled:opacity-40"
         >
           {busy ? "Processing..." : "Apply & Download PDF"}
+        </button>
+        {status && <p className="text-xs font-medium text-[#059669]">{status}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* 6. Compress & Optimize PDF */
+export function PdfCompressTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [stripMeta, setStripMeta] = useState(true);
+  const [result, setResult] = useState<{ bytes: Uint8Array; origKb: number; outKb: number } | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function optimizePdf() {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    try {
+      const srcBytes = await file.arrayBuffer();
+      const doc = await PDFDocument.load(srcBytes, { ignoreEncryption: true });
+      if (stripMeta) {
+        doc.setTitle("");
+        doc.setAuthor("");
+        doc.setSubject("");
+        doc.setKeywords([]);
+        doc.setProducer("DropDesk");
+        doc.setCreator("DropDesk");
+      }
+      const out = await doc.save({ useObjectStreams: true, addDefaultPage: false });
+      setResult({
+        bytes: out,
+        origKb: file.size / 1024,
+        outKb: out.byteLength / 1024,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not process this PDF.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-7 text-center hover:border-[#ea580c]">
+        <span className="text-sm font-semibold text-[#181410]">
+          {file ? `${file.name} (${(file.size / 1024).toFixed(1)} KB)` : "Choose a PDF to optimize and strip metadata"}
+        </span>
+        <input
+          type="file"
+          accept=".pdf,application/pdf"
+          onChange={(e) => {
+            setResult(null);
+            setFile(e.target.files?.[0] ?? null);
+          }}
+          className="hidden"
+        />
+      </label>
+
+      <label className="flex items-center gap-2 text-xs font-semibold text-[#181410]">
+        <input type="checkbox" checked={stripMeta} onChange={(e) => setStripMeta(e.target.checked)} />
+        <span>Strip author, title &amp; editor metadata</span>
+      </label>
+
+      <button
+        type="button"
+        disabled={!file || busy}
+        onClick={optimizePdf}
+        className="rounded-lg bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#c2410c] disabled:opacity-40"
+      >
+        {busy ? "Optimizing..." : "Optimize PDF"}
+      </button>
+
+      {error && <p className="text-xs font-semibold text-[#dc2626]">{error}</p>}
+
+      {result && file && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e6ddd0] bg-[#faf7f0] p-4 text-xs">
+          <div>
+            <p className="font-bold text-[#181410]">
+              {result.origKb.toFixed(1)} KB &rarr; {result.outKb.toFixed(1)} KB
+            </p>
+            <p className="text-[#059669] font-semibold">
+              {result.outKb < result.origKb
+                ? `Reduced by ${Math.max(1, Math.round((1 - result.outKb / result.origKb) * 100))}%`
+                : "Re-packed with object streams and clean metadata"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => triggerDownload(result.bytes, `optimized-${file.name}`)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#ea580c] px-3.5 py-2 font-semibold text-white hover:bg-[#c2410c]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Download PDF</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* 7. Text / Notes to PDF */
+export function TextToPdfTool() {
+  const [title, setTitle] = useState("Study Notes");
+  const [body, setBody] = useState(
+    "Write or paste your notes, assignment, or essay here.\n\nEach paragraph wraps automatically onto clean A4 PDF pages right in your browser."
+  );
+  const [status, setStatus] = useState("");
+
+  async function buildPdf() {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const pageW = 595;
+    const pageH = 842;
+    const margin = 52;
+    const maxW = pageW - margin * 2;
+    const lineH = 17;
+
+    let page = doc.addPage([pageW, pageH]);
+    let y = pageH - margin;
+
+    if (title.trim()) {
+      page.drawText(title.trim(), { x: margin, y, size: 18, font: bold, color: rgb(0, 0, 0) });
+      y -= 28;
+    }
+
+    const paragraphs = body.split("\n");
+    for (const para of paragraphs) {
+      if (!para.trim()) {
+        y -= lineH * 0.7;
+        continue;
+      }
+      const words = para.split(/\s+/);
+      let line = "";
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (font.widthOfTextAtSize(test, 11.5) > maxW && line) {
+          if (y < margin + lineH) {
+            page = doc.addPage([pageW, pageH]);
+            y = pageH - margin;
+          }
+          page.drawText(line, { x: margin, y, size: 11.5, font, color: rgb(0.1, 0.1, 0.1) });
+          y -= lineH;
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) {
+        if (y < margin + lineH) {
+          page = doc.addPage([pageW, pageH]);
+          y = pageH - margin;
+        }
+        page.drawText(line, { x: margin, y, size: 11.5, font, color: rgb(0.1, 0.1, 0.1) });
+        y -= lineH;
+      }
+    }
+
+    const bytes = await doc.save();
+    setStatus(`Built ${doc.getPageCount()}-page A4 PDF (${(bytes.byteLength / 1024).toFixed(1)} KB).`);
+    triggerDownload(bytes, `${title.trim() || "notes"}.pdf`);
+  }
+
+  return (
+    <div className="space-y-4">
+      <label className="block text-xs font-semibold text-[#181410]">
+        Document Title
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="mt-1 w-full rounded-lg border border-[#e6ddd0] bg-white px-3 py-2 text-sm"
+        />
+      </label>
+      <textarea
+        rows={8}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        className="w-full rounded-lg border border-[#e6ddd0] bg-[#faf7f0] p-3 text-sm leading-relaxed text-[#181410] focus:border-[#ea580c] focus:bg-white focus:outline-none"
+      />
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          disabled={!body.trim()}
+          onClick={buildPdf}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#ea580c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#c2410c] disabled:opacity-40"
+        >
+          <Download className="h-3.5 w-3.5" />
+          <span>Export A4 PDF</span>
         </button>
         {status && <p className="text-xs font-medium text-[#059669]">{status}</p>}
       </div>

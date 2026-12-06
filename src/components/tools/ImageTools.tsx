@@ -3,14 +3,48 @@
 import React, { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Download } from "lucide-react";
+import { runWithFollowGate } from "@/lib/exportGate";
+import { safeFileName } from "@/lib/security";
 
 function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  runWithFollowGate(() => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = safeFileName(filename, "dropdesk-image.png");
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}
+
+async function createSampleImageFile(): Promise<File> {
+  const c = document.createElement("canvas");
+  c.width = 960;
+  c.height = 540;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#faf7f0";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(60, 60, 840, 420);
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(60, 60, 840, 420);
+    ctx.fillStyle = "#ea580c";
+    ctx.fillRect(100, 110, 220, 42);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText("Sample Screenshot", 118, 138);
+    ctx.fillStyle = "#181410";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText("Email: private.user@example.com", 100, 220);
+    ctx.fillText("Order ID: #DD-9042-881", 100, 275);
+    ctx.fillStyle = "#5c5248";
+    ctx.font = "20px sans-serif";
+    ctx.fillText("Drag to blur sensitive text or test compression & crop.", 100, 345);
+  }
+  const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), "image/png"));
+  return new File([blob], "sample-screenshot.png", { type: "image/png" });
 }
 
 /* 5. Image Compressor & Converter with Live Preview */
@@ -55,12 +89,21 @@ export function ImageCompressTool({ initialFiles }: { initialFiles?: File[] }) {
 
   return (
     <div className="space-y-5">
-      <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-7 text-center hover:border-[#ea580c]">
-        <span className="text-sm font-semibold text-[#181410]">
-          {file ? `${file.name} (${(file.size / 1024).toFixed(1)} KB)` : "Drop or pick an image (PNG, JPG, WebP)"}
-        </span>
-        <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
-      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex-1 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-6 text-center hover:border-[#ea580c]">
+          <span className="text-sm font-semibold text-[#181410]">
+            {file ? `${file.name} (${(file.size / 1024).toFixed(1)} KB)` : "Drop or pick an image (PNG, JPG, WebP)"}
+          </span>
+          <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
+        </label>
+        <button
+          type="button"
+          onClick={() => createSampleImageFile().then(setFile)}
+          className="rounded-lg border border-[#e6ddd0] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#181410] hover:border-[#ea580c]"
+        >
+          Try sample
+        </button>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold text-[#181410]">
@@ -358,12 +401,14 @@ export function QrStudioTool() {
           <button
             type="button"
             disabled={!dataUrl}
-            onClick={() => {
-              const a = document.createElement("a");
-              a.href = dataUrl;
-              a.download = "dropdesk-qr.png";
-              a.click();
-            }}
+            onClick={() =>
+              runWithFollowGate(() => {
+                const a = document.createElement("a");
+                a.href = dataUrl;
+                a.download = "dropdesk-qr.png";
+                a.click();
+              })
+            }
             className="rounded-lg bg-[#ea580c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#c2410c]"
           >
             Download PNG
@@ -518,6 +563,191 @@ export function ImageRotateFlipTool({ initialFiles }: { initialFiles?: File[] })
           className="rounded-lg bg-[#ea580c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#c2410c] disabled:opacity-40"
         >
           Apply &amp; Download PNG
+        </button>
+        {status && <p className="text-sm font-medium text-[#059669]">{status}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* 10. Screenshot Blur & Redact Tool */
+interface RedactBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  mode: "blur" | "blackout";
+}
+
+export function ImageBlurTool({ initialFiles }: { initialFiles?: File[] }) {
+  const [file, setFile] = useState<File | null>(() => initialFiles?.[0] ?? null);
+  const [mode, setMode] = useState<"blur" | "blackout">("blur");
+  const [boxes, setBoxes] = useState<RedactBox[]>([]);
+  const [status, setStatus] = useState("");
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const bmpRef = useRef<ImageBitmap | null>(null);
+
+  useEffect(() => {
+    if (!file) return;
+    let active = true;
+    createImageBitmap(file)
+      .then((bmp) => {
+        if (!active) return;
+        bmpRef.current = bmp;
+        const c = canvasRef.current;
+        if (!c) return;
+        c.width = bmp.width;
+        c.height = bmp.height;
+        const ctx = c.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(bmp, 0, 0);
+        boxes.forEach((b) => {
+          if (b.mode === "blackout") {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+          } else {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(b.x, b.y, b.w, b.h);
+            ctx.clip();
+            ctx.filter = "blur(14px)";
+            ctx.drawImage(bmp, 0, 0);
+            ctx.restore();
+          }
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [file, boxes]);
+
+  function toCanvasCoords(e: React.PointerEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current!;
+    const rect = c.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * c.width,
+      y: ((e.clientY - rect.top) / rect.height) * c.height,
+    };
+  }
+
+  function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!canvasRef.current) return;
+    dragStartRef.current = toCanvasCoords(e);
+  }
+
+  function onPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!dragStartRef.current || !canvasRef.current) return;
+    const end = toCanvasCoords(e);
+    const x = Math.min(dragStartRef.current.x, end.x);
+    const y = Math.min(dragStartRef.current.y, end.y);
+    const w = Math.abs(end.x - dragStartRef.current.x);
+    const h = Math.abs(end.y - dragStartRef.current.y);
+    dragStartRef.current = null;
+    if (w > 6 && h > 6) {
+      setBoxes((prev) => [...prev, { x, y, w, h, mode }]);
+    }
+  }
+
+  function downloadRedacted() {
+    const c = canvasRef.current;
+    if (!c || !file) return;
+    c.toBlob((blob) => {
+      if (!blob) return;
+      saveBlob(blob, `redacted-${file.name.replace(/\.[^.]+$/, "")}.png`);
+      setStatus(`Exported PNG with ${boxes.length} redacted area(s).`);
+    }, "image/png");
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex-1 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#e6ddd0] bg-[#faf7f0] px-4 py-5 text-center hover:border-[#ea580c]">
+          <span className="text-sm font-semibold text-[#181410]">
+            {file ? file.name : "Upload a screenshot to blur or blackout sensitive info"}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              setBoxes([]);
+              setFile(e.target.files?.[0] ?? null);
+            }}
+            className="hidden"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => {
+            setBoxes([]);
+            createSampleImageFile().then(setFile);
+          }}
+          className="rounded-lg border border-[#e6ddd0] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#181410] hover:border-[#ea580c]"
+        >
+          Try sample
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setMode("blur")}
+          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+            mode === "blur" ? "border-[#ea580c] bg-[#ea580c] text-white" : "border-[#e6ddd0] bg-white text-[#5c5248]"
+          }`}
+        >
+          Blur Box
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("blackout")}
+          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+            mode === "blackout" ? "border-black bg-black text-white" : "border-[#e6ddd0] bg-white text-[#5c5248]"
+          }`}
+        >
+          Blackout Box
+        </button>
+        <button
+          type="button"
+          disabled={!boxes.length}
+          onClick={() => setBoxes((p) => p.slice(0, -1))}
+          className="rounded-lg border border-[#e6ddd0] bg-white px-3 py-1.5 text-xs font-semibold text-[#181410] disabled:opacity-40"
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          disabled={!boxes.length}
+          onClick={() => setBoxes([])}
+          className="rounded-lg border border-[#e6ddd0] bg-white px-3 py-1.5 text-xs font-semibold text-[#dc2626] disabled:opacity-40"
+        >
+          Reset
+        </button>
+      </div>
+
+      {file && (
+        <div className="rounded-xl border border-[#e6ddd0] bg-[#faf7f0] p-3 text-center">
+          <p className="mb-2 text-xs font-semibold text-[#5c5248]">
+            Drag across any text, email, or face to redact ({boxes.length} applied)
+          </p>
+          <canvas
+            ref={canvasRef}
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            className="mx-auto max-h-80 max-w-full touch-none rounded border border-[#e6ddd0] bg-white cursor-crosshair"
+          />
+        </div>
+      )}
+
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          disabled={!file}
+          onClick={downloadRedacted}
+          className="rounded-lg bg-[#ea580c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#c2410c] disabled:opacity-40"
+        >
+          Download Redacted PNG
         </button>
         {status && <p className="text-sm font-medium text-[#059669]">{status}</p>}
       </div>
